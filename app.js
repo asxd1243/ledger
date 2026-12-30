@@ -38,12 +38,13 @@ function sample() {
   const put = (ym, day, note, amt, cat, acct, type = 'expense', to = null) => { const date = C.dayIn(ym, day); if (date <= T) (months[ym] ||= {})[uid('t')] = { type, amt, cat, acct, to, date, note, at: C.toD(date).getTime() + amt }; };
   const day = [[1, '早餐', 65, 'food', 'cash'], [2, '午餐', 120, 'food', 'card1'], [2, '捷運', 40, 'move', 'cash'], [3, '超市', 486, 'daily', 'card1'], [5, '加油', 780, 'move', 'card1'], [6, '火鍋聚餐', 860, 'food', 'card1'], [8, '午餐', 120, 'food', 'card1'], [9, '咖啡', 85, 'food', 'cash'], [11, '收納盒', 420, 'shop', 'card2'], [12, '電費', 1140, 'home', 'bank'], [13, '電影', 320, 'fun', 'card1'], [15, '午餐', 120, 'food', 'card1'], [16, '看牙', 250, 'med', 'cash'], [17, '停車', 90, 'move', 'cash'], [19, '超市', 1260, 'daily', 'card1'], [20, '晚餐', 380, 'food', 'card1'], [21, '外套', 1980, 'shop', 'card2'], [22, '午餐', 120, 'food', 'card1'], [23, '書籍', 560, 'study', 'card1'], [24, '咖啡', 85, 'food', 'cash'], [26, '生日禮物', 1200, 'gift', 'card1'], [28, '晚餐', 450, 'food', 'card1']];
   for (const r of day) put(y, ...r); for (const [d, a, b, c, e] of day) put(p, d, a, /午餐|咖啡|捷運/.test(a) ? b : Math.round(b * (d % 3 ? 1.1 : .8)), c, e);
+  [.9, 1.25, .8, 1.05].forEach((k, i) => { const m = C.ymAdd(y, i - 5); for (const [d, a, b, c, e] of day) if ((d + i) % 5) put(m, d, a, /午餐|咖啡|捷運/.test(a) ? b : Math.round(b * k), c, e); put(m, 10, '繳卡費', 5200, null, 'bank', 'transfer', 'card1'); });
   for (const m of [p, y]) { put(m, 10, '繳卡費', 6200, null, 'bank', 'transfer', 'card1'); put(m, 1, '提款', 3000, null, 'bank', 'transfer', 'cash'); }
   const buy = (oid, ym, d, note, amt) => { const date = C.dayIn(ym, d); if (date <= T) (months[ym] ||= {})[uid('t')] = { type: 'expense', amt, cat: 'shop', acct: 'bank', to: null, date, note, at: C.toD(date).getTime() + amt, order: oid }; };
   buy('o1', p, 9, '演唱會手燈', 1650); buy('o2', p, 20, '小卡套組 訂金', 500); buy('o2', y, 1, '小卡套組 二補', 180); buy('o3', p, 3, '專輯兩張', 980);
-  const rec = (name, amt, cat, acct, day, x) => ({ name, amt, cat, acct, day, freq: 'm', type: 'expense', start: p + '-01', ...x });
+  const rec = (name, amt, cat, acct, day, x) => ({ name, amt, cat, acct, day, freq: 'm', type: 'expense', start: C.ymAdd(y, -5) + '-01', ...x });
   return { months, book: {
-    accts: { cash: { name: '現金', type: 'cash', open: 2400, o: 1 }, bank: { name: '薪轉銀行', type: 'bank', open: 86000, o: 2 }, card1: { name: '生活卡', type: 'card', open: -4300, o: 3 }, card2: { name: '網購卡', type: 'card', open: -900, o: 4 }, inv: { name: '證券帳戶', type: 'invest', open: 120000, o: 5 } },
+    accts: { cash: { name: '現金', type: 'cash', open: 5200, o: 1 }, bank: { name: '薪轉銀行', type: 'bank', open: 16000, o: 2 }, card1: { name: '生活卡', type: 'card', open: -4300, o: 3 }, card2: { name: '網購卡', type: 'card', open: -900, o: 4 }, inv: { name: '證券帳戶', type: 'invest', open: 120000, o: 5 } },
     plans: { p1: { name: '冰箱', total: 25000, n: 12, cat: 'shop', acct: 'card1', date: C.dayIn(C.ymAdd(y, -4), 18), day: 18, paid0: 0 }, p2: { name: '筆電', total: 36900, n: 24, cat: 'shop', acct: 'card2', date: C.dayIn(C.ymAdd(y, -2), 28), day: 28, paid0: 0 } },
     recs: { r1: rec('房租', 12000, 'home', 'bank', 5), r2: rec('影音訂閱', 390, 'fun', 'card1', 27), r3: rec('雲端空間', 90, 'bill', 'card1', 14), r4: rec('手機費', 499, 'bill', 'card1', 30), r5: rec('薪水', 45000, 'pay', 'bank', 5, { type: 'income' }), r6: rec('定期定額', 5000, null, 'bank', 6, { type: 'transfer', to: 'inv' }) },
     budgets: { _total: 38000, food: 7000, move: 3000, shop: 8000, fun: 1500 }, def: 'card1',
@@ -72,7 +73,7 @@ const catOpts = inc => cats().filter(c => !!c.inc === !!inc).map(c => [c.id, c.n
 
 // ---------- 畫面 ----------
 const TABS = ['home', 'over', 'orders', 'fixed', 'assets', 'setup'];
-let tab = 'home', month = today().slice(0, 7), sel = today(), byCat = false, cur = null, begin = null, got = false, oq = '';
+let tab = 'home', month = today().slice(0, 7), sel = today(), view = '', cur = null, begin = null, got = false, oq = '';
 const fresh = () => ({ n: '', cat: homeCats()[0] || 'food', item: '', acct: defAcct(), date: today(), per: 0, text: null, last: '', undo: null });
 let H;
 const isFix = t => !!(t.rec || t.plan);
@@ -152,7 +153,7 @@ function over(T) {
   return `<div class="mon"><button class="ic" data-mon="-1" aria-label="上個月">‹</button><h1>${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><button class="ic" data-mon="1" aria-label="下個月"${now ? ' disabled' : ''}>›</button>${gear}</div>
   <div class="sum"><div>${lab}</div><div class="big${now && m.cap && m.todayLeft < 0 ? ' red' : ''}">${big}</div><div class="s dim">${sub}</div></div>
   ${old >= 30 ? `<div class="warn"><span>${st.book.backup ? `${Math.floor(old)} 天沒備份了` : '這本帳還沒備份過'}</span><button class="pill" style="background:#fff" data-act="backup">現在備份</button></div>` : ''}
-  <div class="seg" style="margin:0 16px 8px"><button id="v0" data-view="" aria-pressed="${!byCat}">哪天花的</button><button id="v1" data-view="1" aria-pressed="${byCat}">花在哪類</button></div>` + (byCat ? groups(m) : calendar(m, T, up, lim, len));
+  <div class="seg" style="margin:0 16px 8px">${[['', '哪天花的'], ['cat', '花在哪類'], ['ana', '分析']].map(([k, t], i) => `<button id="v${i}" data-view="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div>` + (view === 'cat' ? groups(m) : view === 'ana' ? insight(T) : calendar(m, T, up, lim, len));
 }
 function calendar(m, T, up, lim, len) {
   const by = {}, fx = {};
@@ -170,6 +171,18 @@ function row(t, date) {
   const tr = t.type === 'transfer', adj = t.type === 'adjust', plus = t.type === 'income' || t.type === 'refund' || (adj && t.amt > 0);
   const sub = [date && `${t.date.slice(0, 4)}/${md(t.date)}`, tr ? `${acct(t.acct)} → ${acct(t.to)}` : adj ? acct(t.acct) : `${cat(t.cat).name}・${acct(t.acct)}`, t.sub, t.type === 'refund' && '退款', t.rec && '固定', t.order && st.book.orders?.[t.order] && `代購 ${st.book.orders[t.order].seller}`].filter(Boolean).join('・');
   return `<button class="row" data-${t.plan ? 'plan' : 'tx'}="${esc(t.plan || t.id)}"><span>${esc(t.note || (tr ? '轉帳' : adj ? '校正餘額' : cat(t.cat).name))}<small>${esc(sub)}</small></span><span class="num${tr || adj ? ' dim' : ''}">${plus ? '+$' + n0(t.amt) : $$(t.amt)}</span></button>`;
+}
+function insight(T) {
+  const a = C.analysis(st, month, T), now = month === T.slice(0, 7), mm = +month.slice(5), pm = +C.ymAdd(month, -1).slice(5), mx = Math.max(1, ...a.trend.map(x => x.v)), part = now && a.cut !== C.dayIn(C.ymAdd(month, -1), 31);
+  const vs = part ? `${pm} 月 1 日到 ${+a.cut.slice(8)} 日` : `${pm} 月`, sign = n => `${n > 0 ? '多' : '少'} $${n0(n)}`;
+  const head = a.prev === null ? `<h2>${month < a.first.slice(0, 7) ? '這個月還沒開始記帳' : '還沒有完整的上個月可以比'}</h2><p class="dim">記滿一個完整的月份後，下個月就會自動比較。</p>`
+    : `<h2>${a.df ? `比 ${vs}${a.df > 0 ? '多' : '少'}花 $${n0(a.df)}` : `和 ${vs}花得一樣多`}</h2>${a.why ? `<p class="dim">差最多的是${esc(cat(a.why.id).name)}，${sign(a.why.df)}。</p>` : ''}`;
+  const most = a.sellers[0]?.v || 1;
+  return `<div class="ana"><section>${head}</section>
+  <section><h2>每個月花多少</h2>${a.avg !== null ? `<p class="dim">完整月份平均 $${n0(a.avg)}</p>` : ''}<div class="tr">${a.trend.map(x => `<button data-ym="${x.ym}" id="y${x.ym}" aria-pressed="${x.ym === month}" aria-label="${+x.ym.slice(5)} 月花了 $${n0(x.v)}"><span>${n0(x.v)}</span><i style="height:${Math.max(0, x.v) / mx * 110}px"></i><span>${+x.ym.slice(5)} 月</span></button>`).join('')}</div><p class="s dim">點一個月份，整頁換成那個月。${a.trend.some(x => x.ym === T.slice(0, 7)) ? `${+T.slice(5, 7)} 月只算到今天。` : ''}</p></section>
+  <section><h2>${mm} 月花在哪裡</h2>${a.cats.map(c => `<button class="g" data-group="${esc(c.id)}"><span><span>${esc(cat(c.id).name)} <span class="s dim">${Math.round(c.share * 100)}%</span></span><b>${$$(c.v)}</b></span><span class="bar"><i style="width:${c.share * 100}%"></i></span>${a.prev !== null ? `<span class="s dim">${c.df ? `比上個月${part ? '同期' : ''}${sign(c.df)}` : '和上個月一樣'}</span>` : ''}</button>`).join('') || '<p class="empty">這個月還沒有花費。</p>'}</section>
+  ${a.top.length ? `<section><h2>${mm} 月最大的 ${a.top.length} 筆</h2><p class="s dim">不含分期和固定扣款</p>${a.top.map(t => row(t, 1)).join('')}</section>` : ''}
+  <section><h2>${a.year} 年代購</h2>${a.buyN ? `<div class="big" style="font-size:40px">${$$(a.buy)}</div><p class="dim">買了 ${a.buyN} 次，平均一次 $${n0(a.buy / a.buyN)}</p>${a.sellers.slice(0, 5).map(s => `<button class="g" data-seller="${esc(s.name)}"><span><span>${esc(s.name)} <span class="s dim">${s.n} 次</span></span><b>${$$(s.v)}</b></span><span class="bar"><i style="width:${Math.max(0, s.v) / most * 100}%"></i></span></button>`).join('')}` : '<p class="empty">這一年還沒有代購付款。在「代購」頁記了就會算進來。</p>'}</section></div>`;
 }
 function groups(m) {
   const b = st.book.budgets || {}, g = Object.entries(m.by).filter(([id, v]) => v.spent > 0 || v.hold || b[id]).sort((x, y) => y[1].spent - x[1].spent), top = Math.max(1, ...g.map(x => x[1].spent));
@@ -371,8 +384,8 @@ document.addEventListener('click', e => {
   if (d.pick) { if (d.pick === '_more') return more(); H = { ...H, cat: d.pick, item: '', per: cat(d.pick).inc ? 0 : H.per, last: '', undo: null }; if (cat(d.pick).inc && st.book.accts[H.acct]?.type === 'card') H.acct = accts().find(a => a.type === 'bank')?.id || H.acct; close(); return draw(); }
   if (d.item) { H.item = H.item === d.item ? '' : d.item; H.last = ''; H.undo = null; return draw(); }
   if (d.try) { H.text = d.try; H.over = null; return draw(); } if (d.over) { H.over = d.over; return say(); }
-  if (d.mon) { month = C.ymAdd(month, +d.mon); return draw(); } if (d.day) { sel = d.day; return draw(); } if ('view' in d) { byCat = !!d.view; return draw(); }
-  if (d.group) return group(d.group); if (d.new) return form(d.new);
+  if (d.mon) { month = C.ymAdd(month, +d.mon); return draw(); } if (d.day) { sel = d.day; return draw(); } if ('view' in d) { view = d.view; return draw(); } if (d.ym) { month = d.ym; return draw(); }
+  if (d.seller) { oq = d.seller; return goTab('orders'); } if (d.group) return group(d.group); if (d.new) return form(d.new);
   if (d.order) return orderView(d.order); if ('got' in d) { got = !!d.got; oq = ''; return draw(); }
   for (const k of ['tx', 'plan', 'rec', 'acct']) if (d[k]) return form(k, d[k]);
   if (d.pay) { const x = C.balances(st, today()); return form('tx', null, { type: 'transfer', amt: -x.b[d.pay] - x.fut[d.pay], to: d.pay, acct: accts().find(a => a.type === 'bank' || a.type === 'cash')?.id, note: '繳卡費' }); }

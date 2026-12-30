@@ -58,6 +58,9 @@ nav button{height:60px;font-size:15px;color:var(--dim)}nav [aria-current]{color:
 .gs{padding:6px 20px 16px;display:grid;gap:4px}.g{display:block;width:100%;text-align:left;padding:5px 0}.g>span{display:flex;align-items:baseline;gap:12px}.g>span>span:first-child{flex:1}
 .bar{display:block;height:10px;border-radius:5px;background:var(--soft);margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:5px;background:var(--ink)}.bar i.o{background:var(--red)}
 .warn{margin:0 16px 10px;padding:8px 8px 8px 16px;border-radius:16px;background:var(--soft);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.ana{padding:6px 20px 24px;display:grid;gap:26px}.ana h2{line-height:1.35}
+.tr{display:flex;gap:8px;align-items:flex-end;margin:12px 0 8px}.tr button{flex:1;max-width:72px;min-height:44px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;text-align:center;font-size:13px;color:var(--dim)}
+.tr i{background:#d9ccc8;border-radius:4px 4px 0 0;min-height:2px;margin:3px 0 4px}.tr [aria-pressed=true]{color:var(--ink);font-weight:700}.tr [aria-pressed=true] i{background:var(--ink)}
 /* 固定、資產、設定 */
 .body{padding:0 20px 24px;display:flex;flex-direction:column;gap:10px}
 .card{display:block;width:100%;text-align:left;background:var(--soft);border-radius:20px;padding:14px 16px}.card .a{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:17px}

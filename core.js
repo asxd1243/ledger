@@ -208,6 +208,30 @@ function balances(st, today) {
 }
 const learnFrom = st => { const o = {}; for (const t of txns(st).sort((a, b) => (a.at || 0) - (b.at || 0))) if (t.note && t.cat && t.type !== 'transfer') o[(t.type === 'income' ? '+' : '') + t.note.toLowerCase()] = t.cat; return o; };
 
-const api = { pad, ymd, toD, addDays, ymAdd, dim, dayIn, vals, CATS, INC, cnNum, parse, parts, liveParts, planInfo, occ, dueRecs, nextOcc, upcoming, txns, monthRows, cost, summary, balances, learnFrom };
+// ---------- 分析 ----------
+function firstDay(st) { // 這本帳從哪天開始有資料
+  const d = txns(st).map(t => t.date).sort()[0], s = st.book.since; return d && s ? (d < s ? d : s) : d || s || null;
+}
+function analysis(st, ym, today) {
+  const cur = today.slice(0, 7), sum = l => l.reduce((a, t) => a + cost(t), 0), first = firstDay(st) || today, fm = first.slice(0, 7);
+  const whole = m => m > fm || (m === fm && +first.slice(8) <= 5); // 開始那個月只記了一部分，就不拿來比
+  const end = ymAdd(ym, 5) < cur ? ymAdd(ym, 2) : cur, trend = [];
+  for (let k = 5; k >= 0; k--) { const m = ymAdd(end, -k); if (m >= fm) trend.push({ ym: m, v: sum(monthRows(st, m, today)) }); }
+  const full = trend.filter(x => x.ym < cur && whole(x.ym)), avg = full.length > 1 ? Math.round(full.reduce((a, x) => a + x.v, 0) / full.length) : null;
+  const rows = monthRows(st, ym, today), pm = ymAdd(ym, -1), cut = ym === cur && +today.slice(8) < dim(cur) ? dayIn(pm, +today.slice(8)) : dayIn(pm, 31);
+  const old = whole(pm) ? monthRows(st, pm, today).filter(t => t.date <= cut) : null;
+  const by = {}; for (const t of rows) if (cost(t)) (by[t.cat] ||= { v: 0, p: 0 }).v += cost(t); if (old) for (const t of old) if (cost(t)) (by[t.cat] ||= { v: 0, p: 0 }).p += cost(t);
+  const spent = sum(rows), prev = old && sum(old), pos = Object.values(by).reduce((a, x) => a + Math.max(0, x.v), 0) || 1;
+  const cats = Object.entries(by).map(([id, x]) => ({ id, ...x, share: Math.max(0, x.v) / pos, df: x.v - x.p })).sort((a, b) => b.v - a.v);
+  const df = old && spent - prev, why = old && df ? cats.filter(c => Math.sign(c.df) === Math.sign(df)).sort((a, b) => Math.abs(b.df) - Math.abs(a.df))[0] : null;
+  const top = rows.filter(t => t.type === 'expense' && !t.rec && !t.plan).sort((a, b) => b.amt - a.amt).slice(0, 5);
+  // 代購：看選到的那一年，依賣家加總
+  const y = ym.slice(0, 4), sell = {}; let buy = 0, n = new Set();
+  for (const t of txns(st)) { const o = t.order && st.book.orders && st.book.orders[t.order]; if (!o || t.date.slice(0, 4) !== y) continue; buy += cost(t); n.add(t.order); const s = sell[o.seller] ||= { v: 0, n: new Set() }; s.v += cost(t); s.n.add(t.order); }
+  const sellers = Object.entries(sell).map(([name, s]) => ({ name, v: s.v, n: s.n.size })).sort((a, b) => b.v - a.v);
+  return { trend, avg, spent, prev, cut, df, why, cats, top, year: y, buy, buyN: n.size, sellers, first };
+}
+
+const api = { analysis, firstDay, pad, ymd, toD, addDays, ymAdd, dim, dayIn, vals, CATS, INC, cnNum, parse, parts, liveParts, planInfo, occ, dueRecs, nextOcc, upcoming, txns, monthRows, cost, summary, balances, learnFrom };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);
