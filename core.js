@@ -185,7 +185,9 @@ function monthRows(st, ym, today) { // 已發生的每一筆，含分期當期
   for (const p of vals(st.book.plans)) for (const x of liveParts(p)) if (x.date.slice(0, 7) === ym && x.date <= today) rows.push({ id: `${p.id}#${x.k}`, plan: p.id, type: 'expense', amt: x.amt, cat: p.cat, acct: p.acct, date: x.date, note: p.name, memo: p.memo, sub: `第 ${x.k + 1}／${p.n} 期`, at: 0 });
   return rows.sort((a, b) => a.date === b.date ? (b.at || 0) - (a.at || 0) : a.date < b.date ? 1 : -1);
 }
-const cost = t => t.type === 'expense' ? t.amt : t.type === 'refund' ? -t.amt : 0;
+// 代墊：t.amt 是實際付出去的全額，t.split 記誰欠多少；花費只算自己那份，還款記在 back（不算收入）
+const lent = t => vals(t.split).reduce((a, x) => a + x.amt, 0);
+const cost = t => t.type === 'expense' ? t.amt - lent(t) : t.type === 'refund' ? -t.amt : 0;
 function summary(st, ym, today) {
   const rows = monthRows(st, ym, today), by = {}; let spent = 0, income = 0, hold = 0;
   const at = c => by[c] ||= { spent: 0, hold: 0 };
@@ -203,11 +205,13 @@ function balances(st, today) {
     if (t.type === 'income' || t.type === 'refund') add(t.acct, t.amt);
     else if (t.type === 'adjust') add(t.acct, t.amt);
     else { add(t.acct, -t.amt); if (t.type === 'transfer') add(t.to, t.amt); }
+    for (const x of vals(t.split)) if (x.back) add(x.back.acct, x.amt);
   }
   for (const p of vals(st.book.plans)) for (const x of liveParts(p)) { add(p.acct, -x.amt); if (x.date > today && p.acct in fut) fut[p.acct] += x.amt; }
   let own = 0, owe = 0; for (const v of Object.values(b)) v < 0 ? owe -= v : own += v;
   return { b, fut, own, owe, net: own - owe };
 }
+const debts = st => txns(st).flatMap(t => vals(t.split).map(x => ({ t, x }))).sort((a, b) => a.t.date < b.t.date ? 1 : -1);
 const learnFrom = st => { const o = {}; for (const t of txns(st).sort((a, b) => (a.at || 0) - (b.at || 0))) if (t.note && t.cat && t.type !== 'transfer') o[(t.type === 'income' ? '+' : '') + t.note.toLowerCase()] = t.cat; return o; };
 
 // ---------- 信用卡帳單 ----------
@@ -242,7 +246,7 @@ function analysis(st, ym, today) {
   const spent = sum(rows), prev = old && sum(old), pos = Object.values(by).reduce((a, x) => a + Math.max(0, x.v), 0) || 1;
   const cats = Object.entries(by).map(([id, x]) => ({ id, ...x, share: Math.max(0, x.v) / pos, df: x.v - x.p })).sort((a, b) => b.v - a.v);
   const df = old && spent - prev, why = old && df ? cats.filter(c => Math.sign(c.df) === Math.sign(df)).sort((a, b) => Math.abs(b.df) - Math.abs(a.df))[0] : null;
-  const top = rows.filter(t => t.type === 'expense' && !t.rec && !t.plan).sort((a, b) => b.amt - a.amt).slice(0, 5);
+  const top = rows.filter(t => t.type === 'expense' && !t.rec && !t.plan && cost(t) > 0).sort((a, b) => cost(b) - cost(a)).slice(0, 5);
   // 代購：看選到的那一年，依賣家加總
   const y = ym.slice(0, 4), sell = {}; let buy = 0, n = new Set();
   for (const t of txns(st)) { const o = t.order && st.book.orders && st.book.orders[t.order]; if (!o || t.date.slice(0, 4) !== y) continue; buy += cost(t); n.add(t.order); const s = sell[o.seller] ||= { v: 0, n: new Set() }; s.v += cost(t); s.n.add(t.order); }
@@ -250,6 +254,6 @@ function analysis(st, ym, today) {
   return { trend, avg, spent, prev, cut, df, why, cats, top, year: y, buy, buyN: n.size, sellers, first };
 }
 
-const api = { bill, analysis, firstDay, pad, ymd, toD, addDays, ymAdd, dim, dayIn, vals, CATS, INC, cnNum, parse, parts, liveParts, planInfo, occ, dueRecs, nextOcc, upcoming, txns, monthRows, cost, summary, balances, learnFrom };
+const api = { lent, debts, bill, analysis, firstDay, pad, ymd, toD, addDays, ymAdd, dim, dayIn, vals, CATS, INC, cnNum, parse, parts, liveParts, planInfo, occ, dueRecs, nextOcc, upcoming, txns, monthRows, cost, summary, balances, learnFrom };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);
