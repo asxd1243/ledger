@@ -247,7 +247,7 @@ function analysis(st, ym, today) {
   const cats = Object.entries(by).map(([id, x]) => ({ id, ...x, share: Math.max(0, x.v) / pos, df: x.v - x.p })).sort((a, b) => b.v - a.v);
   const df = old && spent - prev, why = old && df ? cats.filter(c => Math.sign(c.df) === Math.sign(df)).sort((a, b) => Math.abs(b.df) - Math.abs(a.df))[0] : null;
   const top = rows.filter(t => t.type === 'expense' && !t.rec && !t.plan && cost(t) > 0).sort((a, b) => cost(b) - cost(a)).slice(0, 5);
-  // 代購：看選到的那一年，依賣家加總
+  // 網購：看選到的那一年，依賣家加總
   const y = ym.slice(0, 4), sell = {}; let buy = 0, n = new Set();
   for (const t of txns(st)) { const o = t.order && st.book.orders && st.book.orders[t.order]; if (!o || t.date.slice(0, 4) !== y) continue; buy += cost(t); n.add(t.order); const s = sell[o.seller] ||= { v: 0, n: new Set() }; s.v += cost(t); s.n.add(t.order); }
   const sellers = Object.entries(sell).map(([name, s]) => ({ name, v: s.v, n: s.n.size })).sort((a, b) => b.v - a.v);

@@ -187,7 +187,7 @@ function calendar(m, T, up, lim, len) {
 const splitText = t => { const o = vals(t.split).filter(x => !x.back); return `付了 $${n0(t.amt)}，代墊 $${n0(C.lent(t))}${o.length ? `，${esc(o.map(x => x.who).join('、'))}還沒還` : '，都還了'}`; };
 function row(t, date) {
   const tr = t.type === 'transfer', adj = t.type === 'adjust', plus = t.type === 'income' || t.type === 'refund' || (adj && t.amt > 0);
-  const sub = [date && `${t.date.slice(0, 4)}/${md(t.date)}`, tr ? `${acct(t.acct)} → ${acct(t.to)}` : adj ? acct(t.acct) : `${cat(t.cat).name}・${t.type === 'income' ? acct(t.acct) : payName(t.acct)}`, t.sub, t.type === 'refund' && '退款', t.rec && '固定', t.order && st.book.orders?.[t.order] && `代購 ${st.book.orders[t.order].seller}`].filter(Boolean).join('・');
+  const sub = [date && `${t.date.slice(0, 4)}/${md(t.date)}`, tr ? `${acct(t.acct)} → ${acct(t.to)}` : adj ? acct(t.acct) : `${cat(t.cat).name}・${t.type === 'income' ? acct(t.acct) : payName(t.acct)}`, t.sub, t.type === 'refund' && '退款', t.rec && '固定', t.order && st.book.orders?.[t.order] && `網購${st.book.orders[t.order].got ? '' : '，等收貨'}`].filter(Boolean).join('・');
   return `<button class="row" data-${t.plan ? 'plan' : 'tx'}="${esc(t.plan || t.id)}"><span>${esc(t.note || (tr ? '轉帳' : adj ? '校正餘額' : cat(t.cat).name))}<small>${esc(sub)}</small>${t.memo ? `<small class="mm">${esc(t.memo)}</small>` : ''}${t.split ? `<small>${splitText(t)}</small>` : ''}</span><span class="num${tr || adj ? ' dim' : ''}">${plus ? '+$' + n0(t.amt) : $$(t.split ? C.cost(t) : t.amt)}</span></button>`;
 }
 function insight(T) {
@@ -200,7 +200,7 @@ function insight(T) {
   <section><h2>每個月花多少</h2>${a.avg !== null ? `<p class="dim">完整月份平均 $${n0(a.avg)}</p>` : ''}<div class="tr">${a.trend.map(x => `<button data-ym="${x.ym}" id="y${x.ym}" aria-pressed="${x.ym === month}" aria-label="${+x.ym.slice(5)} 月花了 $${n0(x.v)}"><span>${n0(x.v)}</span><i style="height:${Math.max(0, x.v) / mx * 110}px"></i><span>${+x.ym.slice(5)} 月</span></button>`).join('')}</div><p class="s dim">點一個月份，整頁換成那個月。${a.trend.some(x => x.ym === T.slice(0, 7)) ? `${+T.slice(5, 7)} 月只算到今天。` : ''}</p></section>
   <section><h2>${mm} 月花在哪裡</h2>${a.cats.map(c => `<button class="g" data-group="${esc(c.id)}"><span><span>${esc(cat(c.id).name)} <span class="s dim">${Math.round(c.share * 100)}%</span></span><b>${$$(c.v)}</b></span><span class="bar"><i style="width:${c.share * 100}%"></i></span>${a.prev !== null ? `<span class="s dim">${c.df ? `比上個月${part ? '同期' : ''}${sign(c.df)}` : '和上個月一樣'}</span>` : ''}</button>`).join('') || '<p class="empty">這個月還沒有花費。</p>'}</section>
   ${a.top.length ? `<section><h2>${mm} 月最大的 ${a.top.length} 筆</h2><p class="s dim">不含分期和固定扣款</p>${a.top.map(t => row(t, 1)).join('')}</section>` : ''}
-  <section><h2>${a.year} 年代購</h2>${a.buyN ? `<div class="big" style="font-size:40px">${$$(a.buy)}</div><p class="dim">買了 ${a.buyN} 次，平均一次 $${n0(a.buy / a.buyN)}</p>${a.sellers.slice(0, 5).map(s => `<button class="g" data-seller="${esc(s.name)}"><span><span>${esc(s.name)} <span class="s dim">${s.n} 次</span></span><b>${$$(s.v)}</b></span><span class="bar"><i style="width:${Math.max(0, s.v) / most * 100}%"></i></span></button>`).join('')}` : '<p class="empty">這一年還沒有代購付款。在「代購」頁記了就會算進來。</p>'}</section></div>`;
+  <section><h2>${a.year} 年網購</h2>${a.buyN ? `<div class="big" style="font-size:40px">${$$(a.buy)}</div><p class="dim">買了 ${a.buyN} 次，平均一次 $${n0(a.buy / a.buyN)}</p>${a.sellers.slice(0, 5).map(s => `<button class="g" data-seller="${esc(s.name)}"><span><span>${esc(s.name || '沒寫在哪買')} <span class="s dim">${s.n} 次</span></span><b>${$$(s.v)}</b></span><span class="bar"><i style="width:${Math.max(0, s.v) / most * 100}%"></i></span></button>`).join('')}` : '<p class="empty">這一年還沒有網購。在「網購」頁記了就會算進來。</p>'}</section></div>`;
 }
 function groups(m) {
   const b = st.book.budgets || {}, g = Object.entries(m.by).filter(([id, v]) => v.spent > 0 || v.hold || b[id]).sort((x, y) => y[1].spent - x[1].spent), top = Math.max(1, ...g.map(x => x[1].spent));
@@ -215,22 +215,24 @@ function fixed(T) {
   <div class="head" style="margin-top:8px"><h2>訂閱與帳單</h2><button class="pill" data-new="rec">新增固定</button></div>
   <div>${rs.map(({ r, d }) => `<button class="row ln" data-rec="${esc(r.id)}"><span class="d">${d ? md(d) : '—'}</span><span class="m">${esc(r.name)}<small>${r.freq === 'y' ? '每年・' : ''}${esc(acct(r.acct))}${r.type === 'transfer' ? ' → ' + esc(acct(r.to)) : ''}</small>${r.memo ? `<small class="mm">${esc(r.memo)}</small>` : ''}</span><span class="num${r.type === 'expense' ? '' : ' dim'}">${r.type === 'income' ? '+' : ''}$${n0(r.amt)}</span></button>`).join('') || '<p class="empty">房租、訂閱、薪水設定一次，到期就自動入帳。</p>'}</div></div>`;
 }
-// 代購：訂單放在 book.orders，每次付款是一筆帶 order 編號的帳目，所以不會記兩次
+// 網購（含代購、預購）：付了錢還沒拿到的東西。訂單放在 book.orders，每次付款是一筆帶 order 編號的帳目，所以不會記兩次
 const sumOf = l => l.reduce((a, t) => a + (t.type === 'refund' ? -t.amt : t.amt), 0);
 function orders() {
-  return `<div class="top"><h1>代購</h1>${gear}</div><div class="body"><div class="head"><input id="oq" type="search" class="q" aria-label="搜尋代購" placeholder="搜尋賣家、商品、金額、回條" autocomplete="off" value="${esc(oq)}"><button class="pill" data-new="order">新增</button></div>
-  <div class="seg"><button id="g0" data-got="" aria-pressed="${!got}">等收貨</button><button id="g1" data-got="1" aria-pressed="${got}">已收到</button></div><div id="olist" style="display:grid;gap:10px">${orderList()}</div></div>`;
+  return `<div class="top"><h1>網購</h1>${gear}</div><div class="body"><div class="head"><input id="oq" type="search" class="q" aria-label="搜尋網購" placeholder="搜尋商品、賣家、金額、回條" autocomplete="off" value="${esc(oq)}"><button class="pill" data-new="order">新增</button></div>
+  <div class="seg"><button id="g0" data-got="" aria-pressed="${!got}">等收貨</button><button id="g1" data-got="1" aria-pressed="${got}">已收到</button></div>${!got && !oq ? waiting() : ''}<div id="olist" style="display:grid;gap:10px">${orderList()}</div></div>`;
 }
+const waitDays = l => l.length ? Math.round((C.toD(today()) - C.toD(l[0].date)) / 864e5) : 0;
+function waiting() { const w = vals(st.book.orders).filter(o => !o.got); return w.length ? `<p id="owait">還有 <b>${w.length}</b> 件沒收到，已經付了 <b>$${n0(w.reduce((a, o) => a + sumOf(paysOf(o.id)), 0))}</b></p>` : ''; }
 function orderList() {
   const q = oq.trim().toLowerCase(), all = vals(st.book.orders).map(o => ({ o, l: paysOf(o.id) })).sort((a, b) => (b.o.at || 0) - (a.o.at || 0));
   const l = all.filter(({ o, l }) => q ? [o.item, o.seller, o.contact, o.receipt, o.note, o.total, ...l.flatMap(t => [t.amt, t.note, t.memo, acct(t.acct), md(t.date)])].join(' ').toLowerCase().includes(q) : !!o.got === got);
-  return l.map(({ o, l }) => { const paid = sumOf(l), due = (o.total || 0) - paid, t = l.at(-1); return `<button class="card" data-order="${esc(o.id)}"><span class="a"><b style="font-weight:700">${esc(o.item)}</b><b style="font-size:20px">$${n0(paid)}</b></span><span class="z" style="color:var(--ink);font-size:15px"><span>跟 ${esc(o.seller)} 買</span>${due > 0 ? `<span class="red">還要付 $${n0(due)}</span>` : ''}</span><span class="z"><span>${t ? `${md(t.date)} 從${esc(acct(t.acct))}付${l.length > 1 ? `，共 ${l.length} 次` : ''}` : '還沒付款'}</span>${q ? `<span>${o.got ? '已收到' : '等收貨'}</span>` : ''}</span></button>`; }).join('')
-    || `<p class="empty">${q ? '找不到符合的代購。' : got ? '還沒有收到的代購。' : '跟代購買了東西就記在這裡，之後打賣家或商品名稱就找得到。'}</p>`;
+  return l.map(({ o, l }) => { const paid = sumOf(l), due = (o.total || 0) - paid, t = l.at(-1); return `<button class="card" data-order="${esc(o.id)}"><span class="a"><b style="font-weight:700">${esc(o.item)}</b><b style="font-size:20px">$${n0(paid)}</b></span><span class="z" style="color:var(--ink);font-size:15px"><span>${esc(o.seller || '沒寫在哪買')}</span>${due > 0 ? `<span class="red">還要付 $${n0(due)}</span>` : ''}</span><span class="z"><span>${t ? `${md(t.date)} 從${esc(acct(t.acct))}付${l.length > 1 ? `，共 ${l.length} 次` : ''}` : '還沒付款'}</span>${q ? `<span>${o.got ? '已收到' : '等收貨'}</span>` : !o.got && waitDays(l) > 0 ? `<span>等了 ${waitDays(l)} 天</span>` : ''}</span></button>`; }).join('')
+    || `<p class="empty">${q ? '找不到符合的網購。' : got ? '還沒有收到的東西。' : '付了錢還沒拿到的都記在這裡，網購、預購、代購都算。收到了再按「收到了」。'}</p>`;
 }
 function orderView(id) {
   const o = st.book.orders?.[id]; if (!o) return; const l = paysOf(id), paid = sumOf(l), due = (o.total || 0) - paid, urls = [...new Set(`${o.contact || ''} ${o.receipt || ''}`.match(/https?:\/\/[^\s<>"'，。）)]+/g) || [])].slice(0, 3);
   cur = { k: 'orderView', id };
-  show(`<div class="f"><h2>${esc(o.item)}</h2><div class="row"><span>跟誰買<small>${esc(o.contact || '')}</small></span><b>${esc(o.seller)}</b></div>
+  show(`<div class="f"><h2>${esc(o.item)}</h2><div class="row"><span>在哪買、跟誰買<small>${esc(o.contact || '')}</small></span><b>${esc(o.seller || '沒寫')}</b></div>
   <div class="row"><span>已經付了${o.total ? `<small>總額 $${n0(o.total)}</small>` : ''}</span><b style="font-size:20px">$${n0(paid)}</b></div>${due > 0 ? `<div class="row"><span>還要付</span><b class="red">$${n0(due)}</b></div>` : ''}
   <div>${l.map(t => `<button class="row ln" data-tx="${esc(t.id)}"><span class="d">${md(t.date)}</span><span class="m">從${esc(acct(t.acct))}<small>${esc([t.note, t.memo].filter(Boolean).join('・'))}</small></span><span class="num">${t.type === 'refund' ? '+$' + n0(t.amt) : '$' + n0(t.amt)}</span></button>`).join('')}</div>
   <button class="pill" data-act="repay">${l.length ? '再付一筆（二補、運費、退款）' : '記付款'}</button>
@@ -239,7 +241,7 @@ function orderView(id) {
 }
 // 貼上 Google 表單回條時，把還空著的欄位先猜好
 function guess(txt) {
-  const s = txt.normalize('NFKC'), pay = s.match(/(?:匯款|轉帳|付款|應付|總)?(?:金額|總計|總額|合計)[^\d\n]{0,12}\n?\s*(?:NT)?\$?\s*(\d[\d,]*)(?!\d)/), ti = txt.match(/「([^」\n]{2,40})」/), se = txt.match(/(?:賣家|團主|代購|主購)[^\S\n]*[:：][^\S\n]*(\S[^\n]{0,20})/);
+  const s = txt.normalize('NFKC'), pay = s.match(/(?:匯款|轉帳|付款|應付|總)?(?:金額|總計|總額|合計)[^\d\n]{0,12}\n?\s*(?:NT)?\$?\s*(\d[\d,]*)(?!\d)/), ti = txt.match(/「([^」\n]{2,40})」/), se = txt.match(/(?:賣家|賣場|商店|團主|代購|主購)[^\S\n]*[:：][^\S\n]*(\S[^\n]{0,20})/);
   return { item: ti?.[1], seller: se?.[1].trim(), amt: pay ? +pay[1].replace(/,/g, '') : null };
 }
 function worth(T) { // 還沒設定餘額的帳戶不算進淨資產
@@ -266,7 +268,7 @@ function setup() {
   <label class="set" style="align-self:flex-start;min-height:44px;border-radius:22px;display:grid;place-items:center"><b class="red" style="font-size:15px;font-weight:700">加一類預算</b><select id="addb" aria-label="加一類預算"><option value="">選一類</option>${opt(catOpts().filter(([k]) => !has.includes(k)))}</select></label>
   <h2 style="margin-top:10px">分類與帳戶</h2>${act('cats', '編輯分類與常用品項', '首頁八格和下方小字都從這裡改')}
   <label class="set"><b>預設付款方式</b><small>目前是${esc(payName(defAcct()))}</small><select id="defacct" aria-label="預設付款方式">${opt(payOpts(false, defAcct()), defAcct())}</select></label>
-  <h2 style="margin-top:10px">資料</h2>${TRIAL ? '<p class="empty">匯出、備份和還原要在正式版才能用。</p>' : act('xls', '匯出 Excel', '帳目、代購、分期、帳戶各一張表') + act('backup', '備份到檔案', bk ? `上次備份：${bk >= C.toD(today()).getTime() ? '今天' : md(C.ymd(new Date(bk)))}` : '換手機或清除瀏覽器前先存一份') + act('restore', '從備份還原', '用備份檔換掉現在這本帳')}
+  <h2 style="margin-top:10px">資料</h2>${TRIAL ? '<p class="empty">匯出、備份和還原要在正式版才能用。</p>' : act('xls', '匯出 Excel', '帳目、網購、分期、帳戶各一張表') + act('backup', '備份到檔案', bk ? `上次備份：${bk >= C.toD(today()).getTime() ? '今天' : md(C.ymd(new Date(bk)))}` : '換手機或清除瀏覽器前先存一份') + act('restore', '從備份還原', '用備份檔換掉現在這本帳')}
   <p class="s dim">${mode === 'live' ? '帳目只存在這台裝置的瀏覽器裡，沒有上傳到任何地方。清除瀏覽器資料或手機遺失，就只能靠備份檔救回來。' : ''}</p></div>`;
 }
 
@@ -275,10 +277,11 @@ const F = {
   tx: { t: v => v.id ? '修改這筆' : v.note === '繳卡費' ? '繳卡費' : '新增一筆', f: v => v.type === 'adjust' ? [['amt', '調整金額', 'num'], ['date', '日期', 'date'], ['note', '備註', 'text']] : [['type', '', 'seg', (v.split ? ['expense'] : v.order ? ['expense', 'refund'] : ['expense', 'income', 'transfer', 'refund']).map(k => [k, KIND[k]])], ['amt', '金額', 'num'], ['note', '品項', 'text'], ...(v.type === 'transfer' ? [['acct', '從', 'sel', acctOpts()], ['to', '到', 'sel', acctOpts()]] : [['cat', '分類', 'sel', catOpts(v.type === 'income')], ['acct', v.type === 'income' ? '收到哪裡' : v.type === 'refund' ? '退到哪裡' : '怎麼付', 'sel', payOpts(v.type === 'income', v.acct)]]), ['date', '日期', 'date'], ['memo', '備註（選填）', 'text']],
     ok: v => !v.amt ? '請填金額' : C.lent(v) > v.amt ? `代墊共 $${n0(C.lent(v))}，金額不能比它少` : v.type !== 'adjust' && v.amt < 0 ? '金額請填正數，退款請選「退款」' : v.type === 'transfer' && v.acct === v.to ? '轉出和轉入要選不同帳戶' : !v.date ? '請選日期' : v.date > today() ? '還沒到的日期請用「固定」頁' : '',
     save(v, old) { const t = { ...strip(v), cat: v.type === 'transfer' || v.type === 'adjust' ? null : v.cat, to: v.type === 'transfer' ? v.to : null, at: v.at || Date.now() }; return write(putTx(v.id || uid('t'), t, old?.date.slice(0, 7))); }, del: v => delTx(v) },
-  order: { t: v => v.id ? '修改代購' : '新增代購', f: v => [['receipt', '表單回條（把信件內文整段貼上，之後可以搜尋）', 'area'], ['item', '買了什麼', 'text'], ['seller', '跟誰買', 'text'], ['contact', '去哪找他（IG、LINE、社團或網址，選填）', 'text'], ['total', '全部要付多少（分次付才需要填）', 'num'], ...(v.id ? [] : [['amt', '這次付了多少（還沒付就空著）', 'num'], ['acct', '怎麼付', 'sel', payOpts(false, v.acct)], ['date', '付款日', 'date'], ['cat', '分類', 'sel', catOpts()]]), ['note', '備註（選填，例如匯款末五碼）', 'text']],
+  order: { t: v => v.id ? '修改網購' : '新增網購', f: v => [['item', '買了什麼', 'text'], ['seller', '在哪買、跟誰買（賣場、官網或代購）', 'text'], ...(v.id ? [] : [['amt', '付了多少（還沒付就空著）', 'num'], ['acct', '怎麼付', 'sel', payOpts(false, v.acct)], ['date', '付款日', 'date'], ['cat', '分類', 'sel', catOpts()]]),
+      ['', '更多：貼回條、分次付款、備註（都選填）', 'more'], ['receipt', '表單回條或訂單信（整段貼上，會試著帶入上面的空格）', 'area'], ['total', '全部要付多少（訂金、二補這種分次付才填）', 'num'], ['contact', '去哪找賣家（IG、LINE、網址）', 'text'], ['note', '備註（例如匯款末五碼、預計到貨）', 'text']],
     info: v => v.id ? `刪除會連同 ${paysOf(v.id).length} 筆付款一起刪掉。` : '付款會自動記進帳本，不用再記一次。',
-    ok: v => !v.item?.trim() ? '請填買了什麼' : !v.seller?.trim() ? '請填跟誰買' : v.total < 0 || v.amt < 0 ? '金額請填正數' : !v.id && v.amt && !v.date ? '請選付款日' : !v.id && v.amt && v.date > today() ? '付款日不能是未來' : '',
-    save(v) { const id = v.id || uid('o'), o = { item: v.item.trim(), seller: v.seller.trim(), contact: (v.contact || '').trim(), total: v.total || null, receipt: (v.receipt || '').trim(), note: (v.note || '').trim(), at: v.at || Date.now() }; return write([{ d: { orders: { [id]: o } } }, ...(!v.id && v.amt ? putTx(uid('t'), { type: 'expense', amt: v.amt, cat: v.cat, acct: v.acct, to: null, date: v.date, note: o.item, at: Date.now(), order: id }) : [])]); },
+    ok: v => !v.item?.trim() ? '請填買了什麼' : v.total < 0 || v.amt < 0 ? '金額請填正數' : !v.id && v.amt && !v.date ? '請選付款日' : !v.id && v.amt && v.date > today() ? '付款日不能是未來' : '',
+    save(v) { const id = v.id || uid('o'), o = { item: v.item.trim(), seller: (v.seller || '').trim(), contact: (v.contact || '').trim(), total: v.total || null, receipt: (v.receipt || '').trim(), note: (v.note || '').trim(), at: v.at || Date.now() }; return write([{ d: { orders: { [id]: o } } }, ...(!v.id && v.amt ? putTx(uid('t'), { type: 'expense', amt: v.amt, cat: v.cat, acct: v.acct, to: null, date: v.date, note: o.item, at: Date.now(), order: id }) : [])]); },
     del: v => [{ d: { orders: { [v.id]: null } } }, ...paysOf(v.id).flatMap(delTx)] },
   plan: { t: v => v.id ? '修改分期' : '新增分期', f: () => [['name', '品項', 'text'], ['total', '總金額', 'num'], ['n', '總期數', 'num'], ['paid0', '開始記帳前已經繳了幾期', 'num'], ['nx', '下一期扣款日', 'date'], ['cat', '分類', 'sel', catOpts()], ['acct', '信用卡', 'sel', acctOpts(a => a.type === 'card')], ['memo', '備註（選填）', 'text']],
     info: v => { if (!(v.total > 0 && v.n > 1 && v.n <= 120)) return ''; const p = C.parts({ total: v.total, n: v.n, date: '2026-01-01' }), left = p.slice(v.paid0 || 0); return `每期 $${n0(p.at(-1).amt)}${p[0].amt !== p[1].amt ? `（第一期 $${n0(p[0].amt)}）` : ''}，還剩 ${left.length} 期共 $${n0(left.reduce((a, x) => a + x.amt, 0))}`; },
@@ -310,9 +313,10 @@ const show = html => { $('dlg').innerHTML = html; if (!$('dlg').open) $('dlg').s
 const close = () => { cur = null; if ($('dlg').open) $('dlg').close(); };
 function form(k, id, over) { const old = id ? T0[k](id) : null; if (id && !old) return; cur = { k, id, v: { ...(old || blank[k]()), ...over }, old }; paint(); }
 function paint() {
-  const { k, v, old } = cur, d = F[k], fs = d.f(v);
+  const { k, v, old } = cur, d = F[k], fs = d.f(v); if ($('more') && $('dlg').open) cur.more = $('more').open;
   for (const [n, , t, o] of fs) if (t === 'sel' && o.length && !o.some(x => String(x[0]) === String(v[n]))) v[n] = o[0][0];
-  show(`<form class="f" data-form autocomplete="off"><h2>${esc(d.t(v))}</h2>${fs.map(([n, l, t, o]) => t === 'seg' ? `<div class="seg">${o.map(([a, b]) => `<button type="button" data-seg="${n}" data-v="${a}" aria-pressed="${v[n] === a}">${b}</button>`).join('')}</div>` : `<label>${esc(l)}${t === 'sel' ? `<select id="f-${n}" data-f="${n}">${opt(o, v[n])}</select>` : t === 'area' ? `<textarea id="f-${n}" data-f="${n}" rows="3">${esc(v[n] ?? '')}</textarea>` : `<input id="f-${n}" data-f="${n}" data-t="${t}" ${t === 'num' ? `inputmode="${k === 'tx' && v.type === 'adjust' || k === 'acct' ? 'text' : 'numeric'}"` : `type="${t}"`} value="${esc(v[n] ?? '')}">`}</label>`).join('')}
+  show(`<form class="f" data-form autocomplete="off"><h2>${esc(d.t(v))}</h2>${fs.map(([n, l, t, o]) => t === 'more' ? `<details id="more"${cur.more || v.receipt || v.total || v.contact || v.note ? ' open' : ''}><summary>${esc(l)}</summary>` : t === 'seg' ? `<div class="seg">${o.map(([a, b]) => `<button type="button" data-seg="${n}" data-v="${a}" aria-pressed="${v[n] === a}">${b}</button>`).join('')}</div>` : `<label>${esc(l)}${t === 'sel' ? `<select id="f-${n}" data-f="${n}">${opt(o, v[n])}</select>` : t === 'area' ? `<textarea id="f-${n}" data-f="${n}" rows="3">${esc(v[n] ?? '')}</textarea>` : `<input id="f-${n}" data-f="${n}" data-t="${t}" ${t === 'num' ? `inputmode="${k === 'tx' && v.type === 'adjust' || k === 'acct' ? 'text' : 'numeric'}"` : `type="${t}"`} value="${esc(v[n] ?? '')}">`}</label>`).join('')}${fs.some(x => x[2] === 'more') ? '</details>' : ''}
+  ${k === 'order' && old ? '<button type="button" class="pill" data-act="unorder">移出網購，只留下帳目</button>' : ''}${k === 'tx' && old && v.type === 'expense' && !v.rec && !st.book.orders?.[v.order] ? '<button type="button" class="pill" data-act="toorder">還沒拿到東西，放進網購</button>' : ''}
   ${k === 'tx' && old && v.type === 'expense' ? `<button type="button" class="pill" data-split="${esc(v.id)}">${v.split ? '代墊：看誰還沒還' : '這筆有幫別人代墊'}</button>` : ''}<p class="s dim" id="info">${esc(d.info?.(v) || '')}</p><p class="err" id="ferr" role="alert"></p>
   <div class="acts"><button class="btn">儲存</button>${old && (!d.can || d.can(v)) ? '<button type="button" class="btn del" data-act="del">刪除</button>' : ''}<button type="button" class="btn alt" data-act="close">取消</button></div></form>`);
 }
@@ -428,7 +432,7 @@ function workbook() {
   add('分期', [['品項', '總額', '期數', '每期', '已扣期數', '剩餘期數', '剩餘金額', '結束日', '信用卡', '備註'], ...vals(st.book.plans).map(p => { const i = C.planInfo(p, T); return [p.name, p.total, p.n, i.per, i.done, i.left, i.owe, day(i.end), acct(p.acct), p.memo || '']; })], [20, 12, 8, 12, 10, 10, 12, 12, 16, 30]);
   add('分期每期明細', [['品項', '第幾期', '扣款日', '金額', '狀態'], ...vals(st.book.plans).flatMap(p => C.parts(p).map(q => [p.name, q.k + 1, day(q.date), q.amt, q.k < (p.paid0 || 0) || q.date <= T ? '已扣' : '未到期']))], [20, 8, 12, 12, 10]);
   add('固定收支', [['名稱', '類型', '金額', '週期', '日期', '帳戶', '轉入帳戶', '備註'], ...vals(st.book.recs).map(r => [r.name, KIND[r.type], r.amt, r.freq === 'y' ? '每年' : '每月', r.freq === 'y' ? `${r.month}月${r.day}日` : `${r.day}號`, acct(r.acct), r.to ? acct(r.to) : '', r.memo || ''])], [20, 8, 12, 8, 10, 16, 16, 30]);
-  add('代購', [['商品', '跟誰買', '去哪找', '總額', '已付', '付款紀錄', '狀態', '備註', '表單回條'], ...vals(st.book.orders).map(o => { const l = paysOf(o.id); return [o.item, o.seller, o.contact || '', o.total || '', sumOf(l), l.map(t => `${t.date} ${acct(t.acct)} ${t.type === 'refund' ? '退 ' : ''}$${n0(t.amt)}`).join('；'), o.got ? '已收到' : '等收貨', o.note || '', (o.receipt || '').slice(0, 32000)]; })], [20, 16, 20, 10, 10, 36, 10, 20, 40]);
+  add('網購', [['商品', '在哪買', '去哪找賣家', '總額', '已付', '付款紀錄', '狀態', '備註', '回條或訂單信'], ...vals(st.book.orders).map(o => { const l = paysOf(o.id); return [o.item, o.seller, o.contact || '', o.total || '', sumOf(l), l.map(t => `${t.date} ${acct(t.acct)} ${t.type === 'refund' ? '退 ' : ''}$${n0(t.amt)}`).join('；'), o.got ? '已收到' : '等收貨', o.note || '', (o.receipt || '').slice(0, 32000)]; })], [20, 16, 20, 10, 10, 36, 10, 20, 40]);
   add('帳戶', [['帳戶', '種類', '目前餘額', '其中未到期分期', '結帳日', '繳款截止日'], ...accts().map(a => [a.name, TYPES[a.type], a.unset ? '還沒設定' : x.b[a.id], x.fut[a.id], a.close || '', a.due || '']), ['淨資產', '', x.net, '']], [18, 10, 14, 16, 10, 12]);
   add('預算', [['分類', '每月預算'], ...Object.entries(st.book.budgets || {}).filter(([, v]) => v).map(([k, v]) => [k === '_total' ? '整個月' : cat(k).name, v])], [14, 12]);
   return wb;
@@ -443,6 +447,8 @@ let tt; function toast(m, act, fn) { const b = $('toast'); b.className = tab ===
 const goTab = t => { tab = t; $('toast').className = t === 'home' ? 'up' : ''; if (t === 'over') { month = today().slice(0, 7); sel = today(); } if (t === 'setup' && !TRIAL) lib().catch(() => {}); H = { ...H, last: '', undo: null }; history.replaceState(null, '', '#' + t); draw(); };
 const say = () => { $('amt').innerHTML = amt(); $('ask').innerHTML = ask(); };
 const ACT = {
+  toorder() { const t = cur.old, id = uid('o'); if (!write([{ d: { orders: { [id]: { item: t.note || cat(t.cat).name, seller: '', contact: '', total: null, receipt: '', note: '', at: t.at || Date.now() } } } }, { ym: t.date.slice(0, 7), d: { [t.id]: { order: id } } }])) return; form('order', id); toast('已放進網購，可以補上在哪買'); },
+  unorder() { const id = cur.id, before = st, l = paysOf(id); close(); if (write([...l.map(t => ({ ym: t.date.slice(0, 7), d: { [t.id]: { order: null } } })), { d: { orders: { [id]: null } } }])) toast('已移出網購，帳目還在', '復原', () => { if (store(before)) draw(); }); },
   split: () => split(), owed, spadd() { cur.rows.push({ who: '', amt: null }); paintSplit(); $('sp-w' + (cur.rows.length - 1)).focus(); }, spoff() { H.split = null; close(); draw(); },
   speven() { const l = cur.rows.filter(x => !x.back), rest = (cur.total || 0) - mine(cur.rows.filter(x => x.back)), e = Math.floor((cur.total || 0) / (cur.rows.length + 1)); if (!(cur.total > 0)) return $('ferr').textContent = '先填總共付了多少'; if (e * l.length > rest) return $('ferr').textContent = '已還的金額太多，沒辦法平分'; l.forEach(x => x.amt = e); paintSplit(); },
   way, save, start, begun, backup, xls, find, close, cats: editCats, undo: () => H.undo?.(), text() { H = { ...H, text: '', over: null, last: '', undo: null }; draw(); $('say').focus(); }, tap() { H = { ...H, text: null, last: '', undo: null }; draw(); },
@@ -465,7 +471,7 @@ document.addEventListener('click', e => {
   if (d.item) { H.item = H.item === d.item ? '' : d.item; H.last = ''; H.undo = null; return draw(); }
   if (d.try) { H.text = d.try; H.over = null; return draw(); } if (d.over) { H.over = d.over; return say(); }
   if (d.mon) { month = C.ymAdd(month, +d.mon); return draw(); } if (d.day) { sel = d.day; return draw(); } if ('view' in d) { view = d.view; return draw(); } if (d.ym) { month = d.ym; return draw(); }
-  if (d.seller) { oq = d.seller; return goTab('orders'); } if (d.group) return group(d.group); if (d.new) return form(d.new);
+  if ('seller' in d) { oq = d.seller; return goTab('orders'); } if (d.group) return group(d.group); if (d.new) return form(d.new);
   if (d.order) return orderView(d.order); if ('got' in d) { got = !!d.got; oq = ''; return draw(); }
   for (const k of ['tx', 'plan', 'rec', 'acct']) if (d[k]) return form(k, d[k]);
   if (d.pay) { const x = C.balances(st, today()); return form('tx', null, { type: 'transfer', amt: C.bill(st, d.pay, today())?.left || -x.b[d.pay] - x.fut[d.pay], to: d.pay, acct: accts().find(a => a.type === 'bank' || a.type === 'cash')?.id, note: '繳卡費' }); }
