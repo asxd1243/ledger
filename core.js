@@ -180,7 +180,7 @@ function upcoming(book, from, to) { // from < 日期 <= to
 const txns = st => Object.values(st.months).flatMap(vals);
 function monthRows(st, ym, today) { // 已發生的每一筆，含分期當期
   const rows = vals(st.months[ym]);
-  for (const p of vals(st.book.plans)) for (const x of liveParts(p)) if (x.date.slice(0, 7) === ym && x.date <= today) rows.push({ id: `${p.id}#${x.k}`, plan: p.id, type: 'expense', amt: x.amt, cat: p.cat, acct: p.acct, date: x.date, note: p.name, sub: `第 ${x.k + 1}／${p.n} 期`, at: 0 });
+  for (const p of vals(st.book.plans)) for (const x of liveParts(p)) if (x.date.slice(0, 7) === ym && x.date <= today) rows.push({ id: `${p.id}#${x.k}`, plan: p.id, type: 'expense', amt: x.amt, cat: p.cat, acct: p.acct, date: x.date, note: p.name, memo: p.memo, sub: `第 ${x.k + 1}／${p.n} 期`, at: 0 });
   return rows.sort((a, b) => a.date === b.date ? (b.at || 0) - (a.at || 0) : a.date < b.date ? 1 : -1);
 }
 const cost = t => t.type === 'expense' ? t.amt : t.type === 'refund' ? -t.amt : 0;

@@ -27,6 +27,8 @@ nav button{height:60px;font-size:15px;color:var(--dim)}nav [aria-current]{color:
 .amt h1{font-size:clamp(40px,15vw,60px);line-height:1;font-weight:600;letter-spacing:-.03em}
 .last{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;font-size:14px;color:var(--dim)}
 .last button{min-height:36px;padding:0 8px;color:var(--redt);font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.memo{flex:none;display:flex;align-items:center;gap:10px;height:46px;margin:0 16px 10px;padding:0 14px;border-radius:16px;background:var(--soft);color:var(--dim)}.memo svg{flex:none}.memo input{flex:1;height:100%;border:0;background:none;color:var(--ink);font-size:16px;outline:0;padding:0}.memo input::placeholder{color:var(--dim);opacity:1}.memo:focus-within{outline:2px solid var(--ink)}
+.row small.mm,.mm{color:var(--ink);overflow-wrap:anywhere}
 .cats{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 16px}
 .cat{height:78px;border-radius:20px;background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:14px;font-weight:500;overflow:hidden}
 .cat[aria-pressed=true]{background:var(--red);color:#fff}.cat i{font-style:normal;font-size:19px;line-height:26px;font-weight:700}
@@ -36,13 +38,13 @@ nav button{height:60px;font-size:15px;color:var(--dim)}nav [aria-current]{color:
 .opt{flex:1;height:44px;border:1.5px solid var(--edge);border-radius:22px;font-size:15px;position:relative;display:grid;place-items:center;overflow:hidden}
 .opt>span{max-width:100%;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .opt select,.opt input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer;-webkit-appearance:none;appearance:none}
-.opt:focus-within{outline:3px solid var(--ink);outline-offset:1px}.opt.kb{flex:none;width:48px}
+.opt:focus-within{outline:3px solid var(--ink);outline-offset:1px}.opt.kb{flex:none;width:60px}
 .keys{flex:1;min-height:188px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:6px;padding:0 16px 6px}
 .keys button{border-radius:16px;background:var(--soft);font-size:26px;font-weight:500;display:grid;place-items:center}
 .go,.keys .go{background:var(--red);color:#fff;font-size:20px;font-weight:700;border-radius:16px}
 .say{display:flex;flex-direction:column;gap:12px;padding:4px 16px}.say>input{height:60px;width:100%;border:2px solid var(--ink);border-radius:16px;padding:0 18px;font-size:20px}.say .go{height:60px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--edge);font-size:15px}
-@media(max-height:720px){.cat{height:62px;gap:2px;border-radius:16px}.hd{padding-top:8px}.amt{padding-block:6px 2px}.amt h1{font-size:48px}.last{min-height:32px}nav button{height:52px}.opts{padding-bottom:6px}}
+@media(max-height:720px){.cat{height:62px;gap:2px;border-radius:16px}.hd{padding-top:8px}.amt{padding-block:6px 2px}.amt h1{font-size:48px}.last{min-height:32px}nav button{height:52px}.opts{padding-bottom:6px}.memo{height:42px;margin-bottom:6px}.keys{min-height:176px}}
 /* 總覽 */
 .mon{flex:none;display:flex;align-items:center;padding:10px 8px 0}.mon h1{font-size:20px;font-weight:700}.mon .ic:nth-of-type(2){margin-right:auto}
 .sum{flex:none;padding:2px 20px 12px}
