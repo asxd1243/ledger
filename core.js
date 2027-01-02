@@ -29,6 +29,8 @@ const INC = [
   ['pay', '薪資', '薪', '薪水 薪資 月薪 發薪 工資'],
   ['bonus', '獎金', '獎', '獎金 年終 分紅 中獎 發票中'],
   ['yield', '投資收益', '息', '利息 股利 配息 股息'],
+  ['sale', '賣貨收入', '貨', '賣貨便 貨款 賣場收入 賣二手'],
+  ['allow', '零用錢', '零', '零用錢 零用金 給我 阿嬤給 阿公給 奶奶給 爺爺給 外婆給 外公給 爸爸給 媽媽給 爸媽給'],
   ['inc', '其他收入', '收', '收入 收到 賣掉 接案'],
 ].map(([id, name, g, kw]) => ({ id, name, g, inc: 1, kw: kw.split(' ') }));
 
@@ -118,7 +120,7 @@ function parse(raw, ctx) {
   else if (has(/存款|存錢|存入|存現/) && xfer(first('cash'), first('bank'))) { drop(); r.note = '存款'; }
   else if (has(/定期定額|申購|買進|買入|買(股票|基金|etf|\s*\d{4})|投資(?!收益)/i) && xfer(src, first('invest'))) { drop(); r.note = show(s).replace(/\s+/g, ' ').trim() || '投資'; }
   else if (has(/轉/) && nm.length > 1 && xfer(nm[0], nm[1])) { r.note = '轉帳'; }
-  else if (cats.some(c => c.inc && c.kw.some(k => text.includes(k)))) r.type = 'income';
+  else if (!has(/運費|寄件|手續費|付.{0,2}貨款|買/) && cats.some(c => c.inc && c.kw.some(k => text.includes(k)))) r.type = 'income';
 
   if (r.type !== 'transfer') {
     r.acct = nm[0]?.id || null;
@@ -208,6 +210,22 @@ function balances(st, today) {
 }
 const learnFrom = st => { const o = {}; for (const t of txns(st).sort((a, b) => (a.at || 0) - (b.at || 0))) if (t.note && t.cat && t.type !== 'transfer') o[(t.type === 'income' ? '+' : '') + t.note.toLowerCase()] = t.cat; return o; };
 
+// ---------- 信用卡帳單 ----------
+function bill(st, id, today) { // 最近一次結帳的金額，扣掉結帳後繳的；結帳日和截止日都有設才算
+  const a = st.book.accts && st.book.accts[id]; if (!a || !a.close || !a.due) return null;
+  const ym = today.slice(0, 7); let close = dayIn(ym, a.close); if (close > today) close = dayIn(ymAdd(ym, -1), a.close);
+  const nm = close.slice(0, 7) === ym ? ymAdd(ym, 1) : ym, next = dayIn(nm, a.close);
+  let due = dayIn(close.slice(0, 7), a.due); if (due <= close) due = dayIn(ymAdd(close.slice(0, 7), 1), a.due);
+  const x = balances(st, today), total = Math.max(0, -x.b[id] - x.fut[id]); let owed = -(a.open || 0), paid = 0;
+  for (const t of txns(st)) {
+    const v = (t.acct === id ? (t.type === 'income' || t.type === 'refund' || t.type === 'adjust' ? t.amt : -t.amt) : 0) + (t.type === 'transfer' && t.to === id ? t.amt : 0);
+    if (t.date <= close) owed -= v; else if (t.type === 'transfer' && t.to === id) paid += t.amt;
+  }
+  for (const p of vals(st.book.plans)) if (p.acct === id) for (const q of liveParts(p)) if (q.date <= close) owed += q.amt;
+  const left = a.unset ? null : Math.min(total, Math.max(0, owed - paid));
+  return { close, next, due, left, later: a.unset ? null : total - left, days: Math.round((toD(due) - toD(today)) / 864e5) };
+}
+
 // ---------- 分析 ----------
 function firstDay(st) { // 這本帳從哪天開始有資料
   const d = txns(st).map(t => t.date).sort()[0], s = st.book.since; return d && s ? (d < s ? d : s) : d || s || null;
@@ -232,6 +250,6 @@ function analysis(st, ym, today) {
   return { trend, avg, spent, prev, cut, df, why, cats, top, year: y, buy, buyN: n.size, sellers, first };
 }
 
-const api = { analysis, firstDay, pad, ymd, toD, addDays, ymAdd, dim, dayIn, vals, CATS, INC, cnNum, parse, parts, liveParts, planInfo, occ, dueRecs, nextOcc, upcoming, txns, monthRows, cost, summary, balances, learnFrom };
+const api = { bill, analysis, firstDay, pad, ymd, toD, addDays, ymAdd, dim, dayIn, vals, CATS, INC, cnNum, parse, parts, liveParts, planInfo, occ, dueRecs, nextOcc, upcoming, txns, monthRows, cost, summary, balances, learnFrom };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

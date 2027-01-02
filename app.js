@@ -58,7 +58,7 @@ const ICON = {
   gift: 'M4 9h16v4H4zM6 13v7h12v-7M12 9v11M12 9c-5 0-5-5-2-5 2 0 2 5 2 5s0-5 2-5c3 0 3 5-2 5', etc: 'M12 4v16M4 12h16', pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', more: 'M5 12h.01M12 12h.01M19 12h.01', back: 'M9 5h12v14H9l-6-7zM12 9l6 6M18 9l-6 6',
   set: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M8 14.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5' };
 const svg = (k, s = 26) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON[k]}"/></svg>`;
-const ITEMS = { food: '早餐 午餐 晚餐 咖啡 飲料', move: '捷運 公車 加油 停車 高鐵', daily: '超市 清潔 衛生紙 理髮 藥妝', shop: '衣服 鞋子 網購 3C 家電', home: '房租 管理費 電費 水費 瓦斯', fun: '電影 遊戲 旅遊 展覽 運動', med: '掛號 看牙 藥局 健檢 保健', bill: '網路費 手機費 保險 稅', study: '書籍 課程 文具 講座', gift: '禮物 紅包 請客 孝親', pay: '薪水', bonus: '年終 獎金 中獎', yield: '股利 利息' };
+const ITEMS = { food: '早餐 午餐 晚餐 咖啡 飲料', move: '捷運 公車 加油 停車 高鐵', daily: '超市 清潔 衛生紙 理髮 藥妝', shop: '衣服 鞋子 網購 3C 家電', home: '房租 管理費 電費 水費 瓦斯', fun: '電影 遊戲 旅遊 展覽 運動', med: '掛號 看牙 藥局 健檢 保健', bill: '網路費 手機費 保險 稅', study: '書籍 課程 文具 講座', gift: '禮物 紅包 請客 孝親', pay: '薪水', bonus: '年終 獎金 中獎', yield: '股利 利息', sale: '賣貨便 貨款 賣二手', allow: '阿嬤零用錢 爸媽零用錢' };
 const HOME = ['food', 'move', 'daily', 'shop', 'home', 'fun', 'med'];
 const itemsOf = id => (st.book.items?.[id] ?? ITEMS[id] ?? '').split(/\s+/).filter(Boolean);
 const cats = () => [...C.CATS, ...vals(st.book.cats).map(c => ({ ...c, g: [...c.name][0], kw: [c.name] })), ...C.INC].map(c => ({ ...c, kw: [...c.kw, ...itemsOf(c.id)] }));
@@ -76,6 +76,8 @@ const TABS = ['home', 'over', 'orders', 'fixed', 'assets', 'setup'];
 let tab = 'home', month = today().slice(0, 7), sel = today(), view = '', cur = null, got = false, oq = '';
 const fresh = () => ({ n: '', cat: homeCats()[0] || 'food', item: '', memo: '', acct: defAcct(), date: today(), per: 0, text: null, last: '', undo: null });
 let H;
+const bills = T => accts().filter(a => a.type === 'card').map(a => ({ a, b: C.bill(st, a.id, T) })).filter(x => x.b && x.b.left > 0 && x.b.days <= 7).sort((x, y) => x.b.days - y.b.days);
+const dueText = b => b.days < 0 ? `${md(b.due)} 已截止` : b.days === 0 ? '今天截止' : `${md(b.due)} 前要繳`;
 const isFix = t => !!(t.rec || t.plan);
 function nums(T) { // 首頁和總覽共用：今天、本月還能花
   const m = C.summary(st, T.slice(0, 7), T), day = m.rows.filter(t => t.date === T && !isFix(t)).reduce((a, t) => a + C.cost(t), 0);
@@ -118,6 +120,7 @@ function amt() { // 金額列：按鍵和打字兩種模式共用
     const r = parsed(); n = r?.amt || 0; label = r ? (r.type === 'transfer' ? '轉帳' : cat(r.cat).name) + (r.note ? '・' + r.note : '') : '打一句話';
     if (r?.amt) { left = r.type === 'transfer' ? `${acct(r.acct)} → ${acct(r.to)}` : `${KIND[r.type]}・${acct(r.acct)}・${r.every ? (r.every.freq === 'y' ? `每年 ${r.every.month}/${r.every.day}` : `每月 ${r.every.day} 號`) : r.date === today() ? '今天' : md(r.date)}`; if (r.n) right = `分 ${r.n} 期，每期約 $${n0(r.amt / r.n)}`; }
   } else { const c = cat(H.cat); label = (c.inc ? '收入・' : '') + c.name + (H.item ? '・' + H.item : ''); if (H.per && n) right = `每期約 $${n0(Math.floor(n / H.per))}`; }
+  const nag = !left && !right && H.text === null && bills(today())[0]; if (nag) return `<div><span class="lb">${esc(label)}</span><h1>$${n0(n)}</h1></div><div class="last"><span class="red">${esc(nag.a.name)} ${dueText(nag.b)} $${n0(nag.b.left)}</span><button data-tab="assets">去看</button></div>`;
   return `<div><span class="lb">${esc(label)}</span><h1>$${n0(n)}</h1></div><div class="last"><span aria-live="polite">${esc(left)}</span>${right ? `<span>${right}</span>` : H.undo && left === H.last && left ? '<button data-act="undo">復原</button>' : ''}</div>`;
 }
 function ask() {
@@ -189,7 +192,7 @@ function insight(T) {
 function groups(m) {
   const b = st.book.budgets || {}, g = Object.entries(m.by).filter(([id, v]) => v.spent > 0 || v.hold || b[id]).sort((x, y) => y[1].spent - x[1].spent), top = Math.max(1, ...g.map(x => x[1].spent));
   return `<div class="gs">${g.map(([id, v]) => { const rest = b[id] ? b[id] - v.spent - v.hold : 0; return `<button class="g" data-group="${esc(id)}"><span><span>${esc(cat(id).name)}</span><span class="s ${rest < 0 ? 'red' : 'dim'}">${b[id] ? (rest < 0 ? '超過 $' : '預算還有 $') + n0(rest) : ''}</span><b>${$$(v.spent)}</b></span><span class="bar"><i class="${rest < 0 ? 'o' : ''}" style="width:${v.spent > 0 ? Math.max(2, v.spent / top * 100) : 0}%"></i></span></button>`; }).join('') || '<p class="empty">這個月還沒有花費。</p>'}
-  <div class="row ln" style="margin-top:8px"><span>收入</span><b>$${n0(m.income)}</b></div><div class="row ln"><span>結餘</span><b>${$$(m.income - m.spent)}</b></div><button class="pill" data-act="find" style="margin-top:4px">搜尋全部帳目</button></div>`;
+  <div class="row ln" style="margin-top:8px"><span>收入</span><b>$${n0(m.income)}</b></div>${Object.entries(m.rows.reduce((a, t) => (t.type === 'income' && (a[t.cat] = (a[t.cat] || 0) + t.amt), a), {})).sort((a, b) => b[1] - a[1]).map(([id, v]) => `<button class="row" data-group="${esc(id)}"><span class="dim">${esc(cat(id).name)}</span><span>$${n0(v)}</span></button>`).join('')}<div class="row ln"><span>結餘</span><b>${$$(m.income - m.spent)}</b></div><button class="pill" data-act="find" style="margin-top:4px">搜尋全部帳目</button></div>`;
 }
 function fixed(T) {
   const m = nums(T), ps = vals(st.book.plans).map(p => ({ p, i: C.planInfo(p, T) })).sort((a, b) => !a.i.left - !b.i.left || (a.i.end < b.i.end ? -1 : 1)), rs = vals(st.book.recs).map(r => ({ r, d: C.nextOcc(r, T) })).sort((a, b) => (a.d || '9') < (b.d || '9') ? -1 : 1);
@@ -238,7 +241,7 @@ function assets(T) {
   <div class="row" style="min-height:0"><span>擁有 <b>$${n0(x.own)}</b></span><span>欠款 <b class="red">$${n0(x.owe)}</b></span></div>${x.un ? `<p class="s dim">還有 ${x.un} 個帳戶沒設定餘額，沒有算進來。</p>` : ''}`}
   <div class="head"><h2>我的錢</h2><button class="pill" data-new="acct">新增帳戶</button></div>
   <div>${as.filter(a => a.type !== 'card').map(a => `<button class="row ln" data-acct="${esc(a.id)}"><span>${esc(a.name)}</span>${a.unset ? '<span class="red s">設定餘額</span>' : `<span class="num${x.b[a.id] < 0 ? ' red' : ''}">${$$(x.b[a.id])}</span>`}</button>`).join('')}</div>
-  ${cards.length ? '<h2 style="margin-top:8px">信用卡</h2>' : ''}${cards.map(a => { const due = -x.b[a.id] - x.fut[a.id]; if (a.unset) return `<button class="card cc" data-acct="${esc(a.id)}"><span class="m"><b style="font-size:17px;font-weight:700">${esc(a.name)}</b><small>未到期分期 $${n0(x.fut[a.id])}</small></span><span class="red s">設定欠款</span></button>`; return `<div class="card cc"><button class="m" data-acct="${esc(a.id)}"><b style="font-size:17px;font-weight:700">${esc(a.name)}</b><small>未到期分期 $${n0(x.fut[a.id])}</small></button><span style="text-align:right"><small class="s dim">${due < 0 ? '溢繳' : '待繳'}</small><br><b class="${due > 0 ? 'red' : ''}" style="font-size:20px">$${n0(due)}</b></span>${due > 0 ? `<button class="pay" data-pay="${esc(a.id)}">繳卡費</button>` : ''}</div>`; }).join('')}</div>`;
+  ${cards.length ? '<h2 style="margin-top:8px">信用卡</h2>' : ''}${cards.map(a => { const due = -x.b[a.id] - x.fut[a.id]; if (a.unset) return `<button class="card cc" data-acct="${esc(a.id)}"><span class="m"><b style="font-size:17px;font-weight:700">${esc(a.name)}</b><small>${a.close ? `每月 ${a.close} 號結帳，${a.due} 號截止` : `未到期分期 $${n0(x.fut[a.id])}`}</small></span><span class="red s">${a.close ? '設定欠款' : '設定欠款、結帳日'}</span></button>`; const q = C.bill(st, a.id, T); if (q) return `<div class="card cc"><button class="m" data-acct="${esc(a.id)}"><b style="font-size:17px;font-weight:700">${esc(a.name)}</b><small class="${q.left > 0 && q.days <= 7 ? 'red' : ''}">${q.left > 0 ? dueText(q) : '這期沒有要繳的'}</small><small>${md(q.next)} 結帳，還沒出帳 $${n0(q.later)}</small><small>未到期分期 $${n0(x.fut[a.id])}</small></button><span style="text-align:right"><small class="s dim">這期待繳</small><br><b class="${q.left > 0 ? 'red' : ''}" style="font-size:20px">$${n0(q.left)}</b></span>${q.left > 0 ? `<button class="pay" data-pay="${esc(a.id)}">繳卡費</button>` : ''}</div>`; return `<div class="card cc"><button class="m" data-acct="${esc(a.id)}"><b style="font-size:17px;font-weight:700">${esc(a.name)}</b><small>未到期分期 $${n0(x.fut[a.id])}</small><small class="red">設定結帳日、截止日</small></button><span style="text-align:right"><small class="s dim">${due < 0 ? '溢繳' : '待繳'}</small><br><b class="${due > 0 ? 'red' : ''}" style="font-size:20px">$${n0(due)}</b></span>${due > 0 ? `<button class="pay" data-pay="${esc(a.id)}">繳卡費</button>` : ''}</div>`; }).join('')}</div>`;
 }
 function setup() {
   const b = st.book.budgets || {}, has = ['_total', ...cats().filter(c => !c.inc && b[c.id]).map(c => c.id)], bk = st.book.backup;
@@ -269,9 +272,9 @@ const F = {
   rec: { t: v => v.id ? '修改固定收支' : '新增固定收支', f: v => [['type', '', 'seg', ['expense', 'income', 'transfer'].map(k => [k, KIND[k]])], ['name', '名稱', 'text'], ['amt', '金額', 'num'], ['freq', '', 'seg', [['m', '每月'], ['y', '每年']]], ...(v.freq === 'y' ? [['month', '月份', 'sel', Array.from({ length: 12 }, (_, i) => [i + 1, `${i + 1} 月`])]] : []), ['day', '幾號', 'num'], ...(v.type === 'transfer' ? [['acct', '從', 'sel', acctOpts()], ['to', '到', 'sel', acctOpts()]] : [['cat', '分類', 'sel', catOpts(v.type === 'income')], ['acct', '帳戶', 'sel', acctOpts()]]), ['memo', '備註（選填）', 'text']],
     info: v => v.id ? '改金額只影響之後的扣款，已入帳的不變。' : '從今天起算，到期自動入帳。', ok: v => !v.name ? '請填名稱' : !(v.amt > 0) ? '請填金額' : !(v.day >= 1 && v.day <= 31) ? '日期請填 1 到 31' : v.type === 'transfer' && v.acct === v.to ? '轉出和轉入要選不同帳戶' : '',
     save(v, old) { const { id, ...r } = v; if (!old) r.start = today(); else if (old.day !== r.day || old.freq !== r.freq || old.month !== r.month) r.posted = today(); r.month = r.freq === 'y' ? +r.month : null; r.to = r.type === 'transfer' ? r.to : null; if (r.type === 'transfer') r.cat = null; const ok = write([{ d: { recs: { [id || uid('r')]: r } } }]); if (ok) postDue(); return ok; }, del: v => [{ d: { recs: { [v.id]: null } } }] },
-  acct: { t: v => v.id ? v.name0 : '新增帳戶', f: v => [['name', '名稱', 'text'], ...(v.id ? [] : [['type', '種類', 'sel', Object.entries(TYPES)]]), ['bal', v.type === 'card' ? '目前欠款（不含未到期分期）' : v.type === 'invest' ? '目前市值' : '目前餘額', 'num']],
-    info: v => v.unset ? '填了之後就會跟著每筆帳自動增減，不會算成收入或支出。' : v.id ? '改了數字會記成一筆「校正餘額」，不算收入或支出。' : '', ok: v => !v.name ? '請填名稱' : v.bal == null && !v.unset ? '請填金額，沒有就填 0' : '',
-    save(v, old) { const s = v.type === 'card' ? -1 : 1; if (!v.id) return write([{ d: { accts: { [uid('a')]: { name: v.name, type: v.type, open: v.bal * s, o: Date.now() } } } }]); const l = []; if (v.unset) { const d = { name: v.name }; if (v.bal != null) { d.open = v.bal * s - (old.real - old.open); d.unset = null; } return write([{ d: { accts: { [v.id]: d } } }]); } const df = (v.bal - old.bal) * s; if (v.name !== old.name) l.push({ d: { accts: { [v.id]: { name: v.name } } } }); if (df) l.push(...putTx(uid('t'), { type: 'adjust', amt: df, acct: v.id, cat: null, to: null, date: today(), note: v.type === 'invest' ? '更新市值' : '校正餘額', at: Date.now() })); return !l.length || write(l); },
+  acct: { t: v => v.id ? v.name0 : '新增帳戶', f: v => [['name', '名稱', 'text'], ...(v.id ? [] : [['type', '種類', 'sel', Object.entries(TYPES)]]), ['bal', v.type === 'card' ? '目前欠款（不含未到期分期）' : v.type === 'invest' ? '目前市值' : '目前餘額', 'num'], ...(v.type === 'card' ? [['close', '結帳日，每月幾號（選填，月底填 31）', 'num'], ['due', '繳款截止日，每月幾號（選填）', 'num']] : [])],
+    info: v => v.unset ? '填了之後就會跟著每筆帳自動增減，不會算成收入或支出。' : v.id ? '改了數字會記成一筆「校正餘額」，不算收入或支出。' : '', ok: v => !v.name ? '請填名稱' : v.bal == null && !v.unset ? '請填金額，沒有就填 0' : v.type === 'card' && [v.close, v.due].some(x => x != null && !(x >= 1 && x <= 31)) ? '日期請填 1 到 31' : v.type === 'card' && !v.close !== !v.due ? '結帳日和截止日要一起填，才算得出這期要繳多少' : v.type === 'card' && v.close && v.close === v.due ? '結帳日和截止日不能是同一天' : '',
+    save(v, old) { const s = v.type === 'card' ? -1 : 1, cd = v.type === 'card' ? { close: v.close || null, due: v.due || null } : {}; if (!v.id) return write([{ d: { accts: { [uid('a')]: { name: v.name, type: v.type, open: v.bal * s, o: Date.now(), ...cd } } } }]); const l = []; if (v.unset) { const d = { name: v.name, ...cd }; if (v.bal != null) { d.open = v.bal * s - (old.real - old.open); d.unset = null; } return write([{ d: { accts: { [v.id]: d } } }]); } const df = (v.bal - old.bal) * s; if (v.name !== old.name || (cd.close || null) !== (old.close || null) || (cd.due || null) !== (old.due || null)) l.push({ d: { accts: { [v.id]: { name: v.name, ...cd } } } }); if (df) l.push(...putTx(uid('t'), { type: 'adjust', amt: df, acct: v.id, cat: null, to: null, date: today(), note: v.type === 'invest' ? '更新市值' : '校正餘額', at: Date.now() })); return !l.length || write(l); },
     can: v => accts().length > 1 && ![...C.txns(st), ...vals(st.book.plans), ...vals(st.book.recs)].some(t => t.acct === v.id || t.to === v.id), del: v => [{ d: { accts: { [v.id]: null } } }] },
 };
 const T0 = {
@@ -279,7 +282,7 @@ const T0 = {
   plan: id => { const p = st.book.plans?.[id]; return p && { ...p, id, paid0: p.paid0 || 0, nx: C.parts(p)[p.paid0 || 0].date }; },
   order: id => st.book.orders?.[id] && { ...st.book.orders[id], id },
   rec: id => st.book.recs?.[id] && { ...st.book.recs[id], id },
-  acct: id => { const a = st.book.accts?.[id], x = C.balances(st, today()); return a && { id, name: a.name, name0: a.name, type: a.type, unset: a.unset, open: a.open, real: x.b[id] + (a.type === 'card' ? x.fut[id] : 0), bal: a.unset ? null : a.type === 'card' ? -x.b[id] - x.fut[id] : x.b[id] }; },
+  acct: id => { const a = st.book.accts?.[id], x = C.balances(st, today()); return a && { id, name: a.name, name0: a.name, type: a.type, close: a.close, due: a.due, unset: a.unset, open: a.open, real: x.b[id] + (a.type === 'card' ? x.fut[id] : 0), bal: a.unset ? null : a.type === 'card' ? -x.b[id] - x.fut[id] : x.b[id] }; },
 };
 const aCard = () => accts().find(a => a.type === 'card')?.id;
 const lastPay = () => C.txns(st).filter(t => t.order).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
@@ -298,17 +301,17 @@ const num = s => { const t = String(s).normalize('NFKC').replace(/[,\s$]/g, '').
 
 function more() {
   const g = l => `<div class="cats" style="padding:0">${l.map(c => `<button class="cat" data-pick="${esc(c.id)}" aria-pressed="${c.id === H.cat}">${face(c)}<span>${esc(c.name)}</span></button>`).join('')}</div>`, main = homeCats();
-  cur = { k: 'more' }; show(`<div class="f"><h2>其他支出</h2>${g(cats().filter(c => !c.inc && !main.includes(c.id)))}<h2>收入</h2>${g(cats().filter(c => c.inc))}<div class="acts"><button class="btn alt" style="flex:1" data-act="xfer">轉帳／提款／存款</button><button class="btn alt" data-act="cats">調整八格</button><button class="btn alt" data-act="close">關閉</button></div></div>`);
+  cur = { k: 'more' }; show(`<div class="f"><h2>其他支出</h2>${g(cats().filter(c => !c.inc && !main.includes(c.id)))}<h2>收入</h2>${g(cats().filter(c => c.inc && c.id !== 'inc').concat(cats().filter(c => c.id === 'inc')))}<div class="acts"><button class="btn alt" style="flex:1" data-act="xfer">轉帳／提款／存款</button><button class="btn alt" data-act="cats">調整八格</button><button class="btn alt" data-act="close">關閉</button></div></div>`);
 }
 function editCats() {
   const main = homeCats(); while (main.length < 7) main.push('');
   cur = { k: 'cats' }; show(`<form class="f" data-cats autocomplete="off"><h2>首頁的七格</h2><p class="s dim">第八格固定是「更多」，沒放上首頁的分類都在裡面。</p><div class="slots">${main.map((id, i) => `<label>第 ${i + 1} 格<select id="h-${i}" data-slot>${opt([['', '空著'], ...catOpts()], id)}</select></label>`).join('')}</div>
-  <h2>新增分類</h2><label>名稱（選填）<input id="newcat" maxlength="8" placeholder="例如：寵物"></label><label>放在<select id="newslot">${opt([['', '「更多」裡面'], ...main.map((id, i) => [i, `第 ${i + 1} 格${id ? '，換掉' + cat(id).name : ''}`])], '')}</select></label>
+  <h2>新增分類</h2><label>名稱（選填）<input id="newcat" maxlength="8" placeholder="例如：寵物"></label><label>種類<select id="newkind"><option value="">支出</option><option value="1">收入</option></select></label><label>放在<select id="newslot">${opt([['', '「更多」裡面'], ...main.map((id, i) => [i, `第 ${i + 1} 格${id ? '，換掉' + cat(id).name : ''}`])], '')}</select></label>
   <h2>常用品項</h2><p class="s dim">用空格分開，建議每類五個以內。</p>${cats().map(c => `<label>${esc(c.name)}<input id="it-${esc(c.id)}" data-items="${esc(c.id)}" value="${esc(itemsOf(c.id).join(' '))}"></label>`).join('')}
   <div class="acts"><button class="btn">儲存</button><button type="button" class="btn alt" data-act="close">取消</button></div></form>`);
 }
 const listHtml = l => l.slice(0, 100).map(t => row(t, 1)).join('') || '<p class="empty">找不到符合的帳目。</p>';
-function group(id) { cur = { k: 'group' }; show(`<div class="f"><h2>${+month.slice(5)} 月・${esc(cat(id).name)}</h2><div>${listHtml(C.monthRows(st, month, today()).filter(t => t.cat === id && C.cost(t)))}</div><div class="acts"><button class="btn alt" style="flex:1" data-act="close">關閉</button></div></div>`); }
+function group(id) { cur = { k: 'group' }; show(`<div class="f"><h2>${+month.slice(5)} 月・${esc(cat(id).name)}</h2><div>${listHtml(C.monthRows(st, month, today()).filter(t => t.cat === id && (C.cost(t) || t.type === 'income')))}</div><div class="acts"><button class="btn alt" style="flex:1" data-act="close">關閉</button></div></div>`); }
 const hits = q => C.txns(st).filter(t => `${t.note} ${t.memo || ''} ${acct(t.acct)} ${t.to ? acct(t.to) : ''} ${t.cat ? cat(t.cat).name : ''} ${t.amt}`.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a.date < b.date ? 1 : -1);
 function find() { cur = { k: 'find' }; show(`<div class="f"><h2>搜尋帳目</h2><label>品項、備註、帳戶、分類或金額<input id="q" type="search" autocomplete="off"></label><div id="hits">${listHtml(hits(''))}</div><p class="s dim">最多列出最近 100 筆。分期請到「固定」頁看。</p><div class="acts"><button class="btn alt" style="flex:1" data-act="close">關閉</button></div></div>`); }
 
@@ -332,7 +335,7 @@ function check(o) { // 備份檔格式不對就整份拒絕，不要存進壞資
   if (!ob(o) || o.app !== 'ledger' || o.v !== 1 || !ob(o.book) || !ob(o.months) || !ob(o.book.accts)) return false;
   const B = o.book, str = x => typeof x === 'string', id = x => x == null || str(x);
   return Object.keys(o.months).every(k => /^\d{4}-\d\d$/.test(k)) && Object.entries(o.months).every(([ym, m]) => all(m, t => KIND[t.type] && isN(t.amt) && isD(t.date) && t.date.startsWith(ym) && str(t.acct) && id(t.cat) && id(t.to) && id(t.order) && id(t.memo)))
-    && Object.keys(B.accts).length > 0 && all(B.accts, a => str(a.name) && TYPES[a.type] && isN(a.open)) && all(B.plans, p => isN(p.total) && Number.isInteger(p.n) && p.n > 1 && p.n <= 120 && isD(p.date) && isN(p.paid0 || 0) && (p.paid0 || 0) < p.n && id(p.memo)) && all(B.recs, r => KIND[r.type] && isN(r.amt) && isN(r.day) && isD(r.start) && (!r.posted || isD(r.posted)) && (r.freq === 'm' || r.freq === 'y') && id(r.memo))
+    && Object.keys(B.accts).length > 0 && all(B.accts, a => str(a.name) && TYPES[a.type] && isN(a.open) && [a.close, a.due].every(x => x == null || (Number.isInteger(x) && x >= 1 && x <= 31))) && all(B.plans, p => isN(p.total) && Number.isInteger(p.n) && p.n > 1 && p.n <= 120 && isD(p.date) && isN(p.paid0 || 0) && (p.paid0 || 0) < p.n && id(p.memo)) && all(B.recs, r => KIND[r.type] && isN(r.amt) && isN(r.day) && isD(r.start) && (!r.posted || isD(r.posted)) && (r.freq === 'm' || r.freq === 'y') && id(r.memo))
     && all(B.orders, x => str(x.item) && str(x.seller) && id(x.contact) && id(x.receipt) && id(x.note) && (x.total == null || isN(x.total))) && all(B.cats, c => str(c.name) && c.name) && (B.home == null || Array.isArray(B.home)) && (B.items == null || (ob(B.items) && Object.values(B.items).every(id))) && (B.budgets == null || (ob(B.budgets) && Object.values(B.budgets).every(x => x === null || isN(x))));
 }
 async function give(name, type, data) { // 手機用分享（可存到「檔案」），其他用下載；回傳 false 表示取消
@@ -359,7 +362,7 @@ function workbook() {
   add('分期每期明細', [['品項', '第幾期', '扣款日', '金額', '狀態'], ...vals(st.book.plans).flatMap(p => C.parts(p).map(q => [p.name, q.k + 1, day(q.date), q.amt, q.k < (p.paid0 || 0) || q.date <= T ? '已扣' : '未到期']))], [20, 8, 12, 12, 10]);
   add('固定收支', [['名稱', '類型', '金額', '週期', '日期', '帳戶', '轉入帳戶', '備註'], ...vals(st.book.recs).map(r => [r.name, KIND[r.type], r.amt, r.freq === 'y' ? '每年' : '每月', r.freq === 'y' ? `${r.month}月${r.day}日` : `${r.day}號`, acct(r.acct), r.to ? acct(r.to) : '', r.memo || ''])], [20, 8, 12, 8, 10, 16, 16, 30]);
   add('代購', [['商品', '跟誰買', '去哪找', '總額', '已付', '付款紀錄', '狀態', '備註', '表單回條'], ...vals(st.book.orders).map(o => { const l = paysOf(o.id); return [o.item, o.seller, o.contact || '', o.total || '', sumOf(l), l.map(t => `${t.date} ${acct(t.acct)} ${t.type === 'refund' ? '退 ' : ''}$${n0(t.amt)}`).join('；'), o.got ? '已收到' : '等收貨', o.note || '', (o.receipt || '').slice(0, 32000)]; })], [20, 16, 20, 10, 10, 36, 10, 20, 40]);
-  add('帳戶', [['帳戶', '種類', '目前餘額', '其中未到期分期'], ...accts().map(a => [a.name, TYPES[a.type], a.unset ? '還沒設定' : x.b[a.id], x.fut[a.id]]), ['淨資產', '', x.net, '']], [18, 10, 14, 16]);
+  add('帳戶', [['帳戶', '種類', '目前餘額', '其中未到期分期', '結帳日', '繳款截止日'], ...accts().map(a => [a.name, TYPES[a.type], a.unset ? '還沒設定' : x.b[a.id], x.fut[a.id], a.close || '', a.due || '']), ['淨資產', '', x.net, '']], [18, 10, 14, 16, 10, 12]);
   add('預算', [['分類', '每月預算'], ...Object.entries(st.book.budgets || {}).filter(([, v]) => v).map(([k, v]) => [k === '_total' ? '整個月' : cat(k).name, v])], [14, 12]);
   return wb;
 }
@@ -392,7 +395,7 @@ document.addEventListener('click', e => {
   if (d.seller) { oq = d.seller; return goTab('orders'); } if (d.group) return group(d.group); if (d.new) return form(d.new);
   if (d.order) return orderView(d.order); if ('got' in d) { got = !!d.got; oq = ''; return draw(); }
   for (const k of ['tx', 'plan', 'rec', 'acct']) if (d[k]) return form(k, d[k]);
-  if (d.pay) { const x = C.balances(st, today()); return form('tx', null, { type: 'transfer', amt: -x.b[d.pay] - x.fut[d.pay], to: d.pay, acct: accts().find(a => a.type === 'bank' || a.type === 'cash')?.id, note: '繳卡費' }); }
+  if (d.pay) { const x = C.balances(st, today()); return form('tx', null, { type: 'transfer', amt: C.bill(st, d.pay, today())?.left || -x.b[d.pay] - x.fut[d.pay], to: d.pay, acct: accts().find(a => a.type === 'bank' || a.type === 'cash')?.id, note: '繳卡費' }); }
   if (d.seg) { cur.v[d.seg] = d.v; return paint(); }
 });
 document.addEventListener('keydown', e => {
@@ -418,9 +421,9 @@ $('dlg').addEventListener('submit', e => {
   if ('cats' in f.dataset) {
     const slots = [...f.querySelectorAll('[data-slot]')].map(s => s.value), at = $('newslot').value, d = { items: {} }, nc = $('newcat').value.trim();
     f.querySelectorAll('[data-items]').forEach(i => { const v = i.value.trim().replace(/[\s、,，]+/g, ' '); if (v !== itemsOf(i.dataset.items).join(' ')) d.items[i.dataset.items] = v; });
-    if (nc && !cats().some(c => c.name === nc)) { const id = uid('c'); d.cats = { [id]: { name: nc } }; if (at !== '') slots[+at] = id; }
+    if (nc && !cats().some(c => c.name === nc)) { const id = uid('c'); const inc = !!$('newkind').value; d.cats = { [id]: inc ? { name: nc, inc: 1 } : { name: nc } }; if (at !== '' && !inc) slots[+at] = id; }
     d.home = slots.filter(Boolean);
-    close(); if (write([{ d }])) { if (!cats().some(c => c.id === H.cat)) H.cat = 'food'; toast(d.cats ? `已新增「${nc}」${at === '' ? '，可在「更多」找到' : '到首頁'}` : '分類已儲存'); } return;
+    close(); if (write([{ d }])) { if (!cats().some(c => c.id === H.cat)) H.cat = 'food'; toast(d.cats ? `已新增「${nc}」${at === '' || vals(d.cats)[0].inc ? '，可在「更多」找到' : '到首頁'}` : '分類已儲存'); } return;
   }
   const { k, v, old } = cur; if (typeof v.name === 'string') v.name = v.name.trim(); const er = F[k].ok(v); if (er) return $('ferr').textContent = er;
   if (F[k].save(v, old)) { close(); draw(); toast('已儲存'); }
