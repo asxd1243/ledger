@@ -124,7 +124,7 @@ function parse(raw, ctx) {
 
   if (r.type !== 'transfer') {
     r.acct = nm[0]?.id || null;
-    const way = [[/刷卡|信用卡|(^|\s)刷(?=\s|$)/, 'card'], [/付現|現金/, 'cash'], [/轉帳|匯款/, 'bank'], ];
+    const way = [[/刷卡|信用卡|(^|\s)刷(?=\s|$)/, 'card'], [/付現|現金/, 'cash'], [/即時轉帳|轉帳|匯款/, 'bank'], ];
     for (const [re, t] of way) if (has(re)) { r.acct ||= by(t)?.id; s = s.replace(re, ' '); }
     drop();
     if (r.n && !r.acct) r.acct = by('card')?.id;
