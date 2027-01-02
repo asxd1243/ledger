@@ -98,3 +98,10 @@ dialog{border:0;padding:0;background:#fff;color:var(--ink);width:min(480px,100%)
 .q{flex:1;height:48px;border:1.5px solid var(--edge);border-radius:16px;padding:0 14px;font-size:16px;background:#fff}
 .f textarea{width:100%;border:1.5px solid var(--edge);border-radius:14px;background:#fff;color:var(--ink);padding:10px 12px;font:inherit;font-size:16px;resize:vertical}
 .rc{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font-size:15px;max-height:220px;overflow-y:auto}a.pill{display:grid;place-items:center;text-decoration:none;overflow:hidden}
+/* 網購：清單是表格，表單左欄名稱、右欄填寫 */
+.tb{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15px;line-height:1.35}.tb th{text-align:left;font-size:13px;font-weight:400;color:var(--dim);padding:6px 4px}.tb th:nth-child(2){width:23%}.tb th:nth-child(3){width:22%}.tb th:nth-child(4){width:21%}
+.tb td{border-top:1px solid var(--line);padding:11px 4px;vertical-align:top;overflow-wrap:anywhere}.tb tr>:first-child{padding-left:0}.tb tr>:last-child{padding-right:0}.tb .n{text-align:right}.tb tbody tr{cursor:pointer}.tb tbody tr:active{opacity:.7}
+.tb td button{font-weight:700;text-align:left}.tb small{display:block;font-size:13px;color:var(--dim)}.tb small.red{color:var(--redt)}
+.tbf{gap:0}.tbf h2{margin-bottom:10px}.tbf label{grid-template-columns:72px minmax(0,1fr);align-items:center;gap:8px;min-height:60px;font-size:15px;color:var(--ink);border-top:1px solid var(--line)}.tbf label:has(textarea){padding:8px 0}
+.tbf #sellers{padding:0 0 10px 80px}.tbf #sellers:empty{display:none}.tbf details{margin-top:4px}.tbf details[open]{padding-bottom:0}.tbf details label+label{margin-top:0}.tbf .pill,.tbf .acts,.tbf #info{margin-top:10px}.tbf .err:not(:empty){margin-top:8px}
+.f input[type=date]{-webkit-appearance:none;appearance:none;display:block;text-align:left;line-height:45px}.f input::-webkit-date-and-time-value{text-align:left}::placeholder{color:#8a817e}
