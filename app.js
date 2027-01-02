@@ -440,7 +440,7 @@ async function xls() {
 
 // ---------- 事件 ----------
 let tt; function toast(m, act, fn) { const b = $('toast'); b.className = tab === 'home' || $('dlg').open ? 'up' : ''; b.innerHTML = `<span>${esc(m)}</span>${act ? `<button>${esc(act)}</button>` : ''}`; b.hidden = false; if (act) b.querySelector('button').onclick = () => { b.hidden = true; fn(); }; clearTimeout(tt); tt = setTimeout(() => b.hidden = true, act ? 7000 : 3500); }
-const goTab = t => { tab = t; if (t === 'over') { month = today().slice(0, 7); sel = today(); } if (t === 'setup' && !TRIAL) lib().catch(() => {}); H = { ...H, last: '', undo: null }; history.replaceState(null, '', '#' + t); draw(); };
+const goTab = t => { tab = t; $('toast').className = t === 'home' ? 'up' : ''; if (t === 'over') { month = today().slice(0, 7); sel = today(); } if (t === 'setup' && !TRIAL) lib().catch(() => {}); H = { ...H, last: '', undo: null }; history.replaceState(null, '', '#' + t); draw(); };
 const say = () => { $('amt').innerHTML = amt(); $('ask').innerHTML = ask(); };
 const ACT = {
   split: () => split(), owed, spadd() { cur.rows.push({ who: '', amt: null }); paintSplit(); $('sp-w' + (cur.rows.length - 1)).focus(); }, spoff() { H.split = null; close(); draw(); },
